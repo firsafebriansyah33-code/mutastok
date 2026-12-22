@@ -86,7 +86,7 @@ import Topbar from '../../components/modules/Topbar.astro';
                   </div>
                 </div>
                 <div class="purchase-summary__actions">
-                  <a class="btn btn--secondary" href="/ingredients/">Batal</a>
+                  <a class="btn btn--secondary" href="/ingredients">Batal</a>
                   <button class="btn btn--primary" type="submit">Simpan pembelian</button>
                 </div>
               </div>
@@ -639,7 +639,7 @@ import Topbar from '../../components/modules/Topbar.astro';
       });
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(ingredients));
-      window.location.href = '/ingredients/';
+      window.location.href = '/ingredients';
     });
   </script>
 </AppLayout>

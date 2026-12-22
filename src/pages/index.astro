@@ -82,7 +82,7 @@ import Button from '../components/atoms/Button.astro';
       name: account.role === 'owner' ? 'Dimas Pratama' : 'Nina Lestari',
       role: account.role
       }));
-      window.location.href = account.role === 'owner' ? '/dashboard/' : '/pos/';
+      window.location.href = account.role === 'owner' ? '/dashboard' : '/pos';
     });
   </script>
 </AppLayout>
