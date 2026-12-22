@@ -1,0 +1,323 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Sidebar from '../../components/modules/Sidebar.astro';
+import Topbar from '../../components/modules/Topbar.astro';
+---
+<AppLayout title="Pembelian Bahan - Mutastok">
+  <main class="app-shell">
+    <Sidebar role="owner" active="ingredients" />
+    <section class="main">
+      <Topbar title="Pembelian bahan baku" description="Catat stok masuk dari satu atau beberapa bahan" />
+      <div class="content purchase-page">
+        <form id="purchase-form">
+          <div class="purchase-layout">
+            <article class="panel purchase-info">
+              <div class="panel__header"><h2>Informasi pembelian</h2></div>
+              <div class="panel__body purchase-info__body">
+                <div class="purchase-info__grid">
+                  <label class="form-field">
+                    <span>Tanggal pembelian</span>
+                    <input id="purchase-date" type="date" required />
+                  </label>
+                  <label class="form-field">
+                    <span>Nama pemasok <small>(opsional)</small></span>
+                    <input id="supplier" type="text" placeholder="Contoh: Toko Sejahtera" />
+                  </label>
+                  <label class="form-field">
+                    <span>Nomor invoice <small>(opsional)</small></span>
+                    <input id="invoice" type="text" placeholder="Contoh: INV-2026-001" />
+                  </label>
+                  <label class="form-field">
+                    <span>Catatan <small>(opsional)</small></span>
+                    <textarea id="notes" rows="4" placeholder="Tambahkan catatan pembelian"></textarea>
+                  </label>
+                </div>
+              </div>
+            </article>
+
+            <article class="panel purchase-main">
+              <div class="panel__header purchase-panel-header">
+                <div>
+                  <h2>Daftar bahan dibeli</h2>
+                  <p>Pilih bahan lama atau buat bahan baru langsung dari setiap baris.</p>
+                </div>
+                <button class="btn btn--secondary" id="add-line" type="button">+ Tambah bahan</button>
+              </div>
+              <div class="panel__body purchase-lines" id="purchase-lines"></div>
+            </article>
+
+            <article class="panel purchase-summary">
+              <div class="panel__header"><h2>Ringkasan nominal</h2></div>
+              <div class="panel__body purchase-summary__body">
+                <div class="purchase-summary__rows">
+                  <div class="summary-row-item">
+                    <span>Subtotal</span>
+                    <strong id="purchase-subtotal">Rp0</strong>
+                  </div>
+                  <div class="summary-row-item summary-row-input">
+                    <label for="discount">Diskon tambahan</label>
+                    <div class="summary-inputs">
+                      <input id="discount-percent" type="number" min="0" max="100" step="0.01" placeholder="%" />
+                      <input id="discount" type="number" min="0" step="100" placeholder="Rp" />
+                    </div>
+                    <strong id="discount-value">- Rp0</strong>
+                  </div>
+                  <div class="summary-row-item summary-row-input">
+                    <label for="tax">Pajak</label>
+                    <div class="summary-inputs">
+                      <input id="tax-percent" type="number" min="0" max="100" step="0.01" placeholder="%" />
+                      <input id="tax" type="number" min="0" step="100" placeholder="Rp" />
+                    </div>
+                    <strong id="tax-value">Rp0</strong>
+                  </div>
+                  <div class="summary-row-item summary-row-total">
+                    <span>Grand total</span>
+                    <strong id="purchase-total">Rp0</strong>
+                  </div>
+                </div>
+                <div class="purchase-summary__actions">
+                  <a class="btn btn--secondary" href="/ingredients/">Batal</a>
+                  <button class="btn btn--primary" type="submit">Simpan pembelian</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    type Ingredient = {
+      id: string;
+      name: string;
+      quantity: number;
+      minimum: number;
+      unit: string;
+      mutation: string;
+    };
+
+    const STORAGE_KEY = 'mutastok_ingredients';
+    const defaults: Ingredient[] = [
+      { id: 'milk', name: 'Susu full cream', quantity: 2, minimum: 5, unit: 'L', mutation: 'Stok masuk - 10 L' },
+      { id: 'arabica', name: 'Biji kopi arabika', quantity: 1.4, minimum: 2, unit: 'kg', mutation: 'Penjualan - 20 g' },
+      { id: 'palm-sugar', name: 'Gula aren', quantity: 2.1, minimum: 3, unit: 'kg', mutation: 'Penyesuaian + 1 kg' },
+      { id: 'green-tea', name: 'Teh hijau', quantity: 8, minimum: 1, unit: 'kg', mutation: 'Penyesuaian + 1 kg' }
+    ];
+
+    let ingredients: Ingredient[] = defaults;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) ingredients = JSON.parse(saved);
+    } catch {}
+
+    const linesContainer = document.querySelector<HTMLElement>('#purchase-lines')!;
+    const subtotalElement = document.querySelector<HTMLElement>('#purchase-subtotal')!;
+    const discountValueElement = document.querySelector<HTMLElement>('#discount-value')!;
+    const taxValueElement = document.querySelector<HTMLElement>('#tax-value')!;
+    const totalElement = document.querySelector<HTMLElement>('#purchase-total')!;
+    const discountInput = document.querySelector<HTMLInputElement>('#discount')!;
+    const discountPercentInput = document.querySelector<HTMLInputElement>('#discount-percent')!;
+    const taxInput = document.querySelector<HTMLInputElement>('#tax')!;
+    const taxPercentInput = document.querySelector<HTMLInputElement>('#tax-percent')!;
+    const dateInput = document.querySelector<HTMLInputElement>('#purchase-date')!;
+    dateInput.value = new Date().toISOString().slice(0, 10);
+
+    const formatNumber = (value: number) =>
+      new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value);
+
+    const formatRupiah = (value: number) =>
+      new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
+
+    const existingOptions = () => ingredients.map((ingredient) =>
+      `<option value="${ingredient.id}">${ingredient.name} (${formatNumber(ingredient.quantity)} ${ingredient.unit})</option>`
+    ).join('');
+
+    const updateTotal = () => {
+      const subtotal = Array.from(linesContainer.querySelectorAll<HTMLInputElement>('[data-price]'))
+        .reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+
+      const lineDiscountAmount = Array.from(linesContainer.querySelectorAll<HTMLElement>('.purchase-line'))
+        .reduce((sum, line) => {
+          const price = Number((line.querySelector('[data-price]') as HTMLInputElement)?.value) || 0;
+          const percent = Number((line.querySelector('[data-discount-percent]') as HTMLInputElement)?.value) || 0;
+          const nominal = Number((line.querySelector('[data-discount]') as HTMLInputElement)?.value) || 0;
+          const discount = percent > 0 ? price * percent / 100 : nominal;
+          return sum + Math.min(price, discount);
+        }, 0);
+
+      const globalDiscountPercent = Number(discountPercentInput.value) || 0;
+      const globalDiscountAmount = globalDiscountPercent > 0
+        ? Math.max(0, subtotal - lineDiscountAmount) * globalDiscountPercent / 100
+        : Number(discountInput.value) || 0;
+      const discountAmount = lineDiscountAmount + globalDiscountAmount;
+      const afterDiscount = Math.max(0, subtotal - discountAmount);
+      const taxPercent = Number(taxPercentInput.value) || 0;
+      const taxAmount = taxPercent > 0
+        ? afterDiscount * taxPercent / 100
+        : Number(taxInput.value) || 0;
+      const grandTotal = afterDiscount + taxAmount;
+
+      subtotalElement.textContent = formatRupiah(subtotal);
+      discountValueElement.textContent = `- ${formatRupiah(discountAmount)}`;
+      taxValueElement.textContent = formatRupiah(taxAmount);
+      totalElement.textContent = formatRupiah(grandTotal);
+    };
+
+    [discountInput, discountPercentInput, taxInput, taxPercentInput].forEach((input) =>
+      input.addEventListener('input', updateTotal)
+    );
+
+    const renderFields = (line: HTMLElement) => {
+      const mode = (line.querySelector('[data-mode]') as HTMLSelectElement).value;
+      const fields = line.querySelector<HTMLElement>('[data-fields]')!;
+
+      fields.innerHTML = mode === 'existing'
+        ? `
+          <label class="form-field purchase-line__ingredient">
+            <span>Nama bahan</span>
+            <select data-existing>${existingOptions()}</select>
+          </label>
+          <label class="form-field">
+            <span>Jumlah dibeli</span>
+            <input data-quantity type="number" min="0.01" step="0.01" placeholder="0" required />
+          </label>
+          <label class="form-field">
+            <span>Harga baris</span>
+            <input data-price type="number" min="0" step="100" placeholder="Rp" />
+          </label>
+          <div class="form-field purchase-line__discount">
+            <span>Diskon baris</span>
+            <div class="line-discount-inputs">
+              <input data-discount-percent type="number" min="0" max="100" step="0.01" placeholder="%" />
+              <input data-discount type="number" min="0" step="100" placeholder="Rp" />
+            </div>
+          </div>
+        `
+        : `
+          <label class="form-field purchase-line__ingredient">
+            <span>Nama bahan baru</span>
+            <input data-new-name type="text" placeholder="Contoh: Cokelat bubuk" required />
+          </label>
+          <label class="form-field">
+            <span>Jumlah</span>
+            <input data-quantity type="number" min="0.01" step="0.01" placeholder="0" required />
+          </label>
+          <label class="form-field">
+            <span>Satuan</span>
+            <select data-unit>
+              <option value="kg">kg</option><option value="L">L</option><option value="pcs">pcs</option>
+              <option value="gram">gram</option><option value="ml">ml</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>Stok minimum</span>
+            <input data-minimum type="number" min="0" step="0.01" value="1" />
+          </label>
+          <label class="form-field">
+            <span>Harga baris</span>
+            <input data-price type="number" min="0" step="100" placeholder="Rp" />
+          </label>
+          <div class="form-field purchase-line__discount">
+            <span>Diskon baris</span>
+            <div class="line-discount-inputs">
+              <input data-discount-percent type="number" min="0" max="100" step="0.01" placeholder="%" />
+              <input data-discount type="number" min="0" step="100" placeholder="Rp" />
+            </div>
+          </div>
+        `;
+
+      fields.querySelectorAll('[data-price], [data-discount-percent], [data-discount]')
+        .forEach((input) => input.addEventListener('input', updateTotal));
+    };
+
+    const addLine = () => {
+      const line = document.createElement('div');
+      line.className = 'purchase-line';
+      line.innerHTML = `
+        <div class="purchase-line__number"></div>
+        <div class="purchase-line__content">
+          <label class="form-field purchase-line__mode">
+            <span>Jenis bahan</span>
+            <select data-mode>
+              <option value="existing">Bahan sudah ada</option>
+              <option value="new">Bahan baru</option>
+            </select>
+          </label>
+          <div class="purchase-line__fields" data-fields></div>
+        </div>
+        <button class="remove-line" type="button" aria-label="Hapus baris">×</button>
+      `;
+      linesContainer.appendChild(line);
+      renderFields(line);
+      renumberLines();
+
+      line.querySelector('[data-mode]')?.addEventListener('change', () => renderFields(line));
+      line.querySelector('.remove-line')?.addEventListener('click', () => {
+        line.remove();
+        if (!linesContainer.querySelector('.purchase-line')) addLine();
+        renumberLines();
+        updateTotal();
+      });
+    };
+
+    const renumberLines = () => {
+      linesContainer.querySelectorAll('.purchase-line').forEach((line, index) => {
+        (line.querySelector('.purchase-line__number') as HTMLElement).textContent = String(index + 1).padStart(2, '0');
+      });
+    };
+
+    document.querySelector('#add-line')?.addEventListener('click', addLine);
+    addLine();
+
+    document.querySelector('#purchase-form')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const lineElements = Array.from(linesContainer.querySelectorAll<HTMLElement>('.purchase-line'));
+
+      for (const line of lineElements) {
+        const quantity = Number((line.querySelector('[data-quantity]') as HTMLInputElement)?.value);
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+          (line.querySelector('[data-quantity]') as HTMLInputElement)?.reportValidity();
+          return;
+        }
+      }
+
+      lineElements.forEach((line) => {
+        const mode = (line.querySelector('[data-mode]') as HTMLSelectElement).value;
+        const quantity = Number((line.querySelector('[data-quantity]') as HTMLInputElement).value);
+
+        if (mode === 'existing') {
+          const id = (line.querySelector('[data-existing]') as HTMLSelectElement).value;
+          const ingredient = ingredients.find((item) => item.id === id)!;
+          ingredient.quantity += quantity;
+          ingredient.mutation = `Stok masuk - ${formatNumber(quantity)} ${ingredient.unit}`;
+        } else {
+          const name = (line.querySelector('[data-new-name]') as HTMLInputElement).value.trim();
+          const unit = (line.querySelector('[data-unit]') as HTMLSelectElement).value;
+          const minimum = Number((line.querySelector('[data-minimum]') as HTMLInputElement).value);
+          if (!name) return;
+
+          const duplicate = ingredients.find((item) =>
+            item.name.toLowerCase() === name.toLowerCase() && item.unit === unit
+          );
+          if (duplicate) {
+            duplicate.quantity += quantity;
+            duplicate.mutation = `Stok masuk - ${formatNumber(quantity)} ${duplicate.unit}`;
+          } else {
+            ingredients.push({
+              id: `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}-${lineElements.indexOf(line)}`,
+              name,
+              quantity,
+              minimum: Number.isFinite(minimum) ? minimum : 0,
+              unit,
+              mutation: `Stok masuk - ${formatNumber(quantity)} ${unit}`
+            });
+          }
+        }
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(ingredients));
+      window.location.href = '/ingredients/';
+    });
+  </script>
+</AppLayout>

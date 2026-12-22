@@ -11,14 +11,17 @@ import Badge from '../components/atoms/Badge.astro';
       <Topbar title="Bahan baku" description="Stok bahan dan riwayat mutasi" showSearch />
       <div class="content">
         <article class="panel">
-          <div class="panel__header"><h2>Inventori bahan</h2><button class="btn btn--primary" type="button">+ Stok masuk</button></div>
+          <div class="panel__header">
+            <h2>Inventori bahan</h2>
+            <a class="btn btn--primary" href="/ingredients/purchase/">+ Stok masuk</a>
+          </div>
           <div class="panel__body" style="padding:0">
             <table class="table">
               <thead><tr><th>Bahan</th><th>Stok</th><th>Minimum</th><th>Mutasi terakhir</th><th>Status</th></tr></thead>
-              <tbody>
+              <tbody id="ingredient-table-body">
                 <tr><td>Susu full cream</td><td><strong>2 L</strong></td><td>5 L</td><td>Stok masuk - 10 L</td><td><Badge tone="red">Kritis</Badge></td></tr>
                 <tr><td>Biji kopi arabika</td><td><strong>1,4 kg</strong></td><td>2 kg</td><td>Penjualan - 20 g</td><td><Badge tone="amber">Rendah</Badge></td></tr>
-                <tr><td>Gula aren</td><td><strong>2,1 kg</strong></td><td>3 kg</td><td>Penjualan - 100 g</td><td><Badge tone="amber">Rendah</Badge></td></tr>
+                <tr><td>Gula aren</td><td><strong>2,1 kg</strong></td><td>3 kg</td><td>Penyesuaian + 1 kg</td><td><Badge tone="amber">Rendah</Badge></td></tr>
                 <tr><td>Teh hijau</td><td><strong>8 kg</strong></td><td>1 kg</td><td>Penyesuaian + 1 kg</td><td><Badge tone="green">Aman</Badge></td></tr>
               </tbody>
             </table>
@@ -27,4 +30,50 @@ import Badge from '../components/atoms/Badge.astro';
       </div>
     </section>
   </main>
+
+  <script>
+    type Ingredient = {
+      id: string;
+      name: string;
+      quantity: number;
+      minimum: number;
+      unit: string;
+      mutation: string;
+    };
+
+    const STORAGE_KEY = 'mutastok_ingredients';
+    const defaults: Ingredient[] = [
+      { id: 'milk', name: 'Susu full cream', quantity: 2, minimum: 5, unit: 'L', mutation: 'Stok masuk - 10 L' },
+      { id: 'arabica', name: 'Biji kopi arabika', quantity: 1.4, minimum: 2, unit: 'kg', mutation: 'Penjualan - 20 g' },
+      { id: 'palm-sugar', name: 'Gula aren', quantity: 2.1, minimum: 3, unit: 'kg', mutation: 'Penyesuaian + 1 kg' },
+      { id: 'green-tea', name: 'Teh hijau', quantity: 8, minimum: 1, unit: 'kg', mutation: 'Penyesuaian + 1 kg' }
+    ];
+
+    let ingredients: Ingredient[] = defaults;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) ingredients = JSON.parse(saved);
+    } catch {}
+
+    const formatNumber = (value: number) =>
+      new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value);
+
+    const tableBody = document.querySelector<HTMLTableSectionElement>('#ingredient-table-body')!;
+    tableBody.innerHTML = ingredients.map((ingredient) => {
+      const status = ingredient.quantity < ingredient.minimum * 0.5
+        ? { label: 'Kritis', tone: 'red' }
+        : ingredient.quantity < ingredient.minimum
+          ? { label: 'Rendah', tone: 'amber' }
+          : { label: 'Aman', tone: 'green' };
+      return `
+        <tr>
+          <td>${ingredient.name}</td>
+          <td><strong>${formatNumber(ingredient.quantity)} ${ingredient.unit}</strong></td>
+          <td>${formatNumber(ingredient.minimum)} ${ingredient.unit}</td>
+          <td>${ingredient.mutation}</td>
+          <td><span class="badge badge--${status.tone}">${status.label}</span></td>
+        </tr>
+      `;
+    }).join('');
+  </script>
 </AppLayout>
