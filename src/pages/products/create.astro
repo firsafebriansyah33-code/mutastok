@@ -149,7 +149,6 @@ import Topbar from '../../components/modules/Topbar.astro';
     const hppBreakdown = document.querySelector<HTMLElement>('#product-hpp-breakdown')!;
     const hppMargin = document.querySelector<HTMLElement>('#product-hpp-margin')!;
     const productPriceInput = document.querySelector<HTMLInputElement>('#product-price')!;
-    setupNominalInput(productPriceInput);
 
     const formatRupiah = (value: number) =>
       new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
@@ -166,6 +165,7 @@ import Topbar from '../../components/modules/Topbar.astro';
           : '';
       });
     };
+    setupNominalInput(productPriceInput);
 
     const getActiveUnits = (ingredient: Ingredient) => {
       const baseUnit = ingredient.baseUnit || ingredient.unit;

@@ -1,0 +1,257 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Sidebar from '../../components/modules/Sidebar.astro';
+import Topbar from '../../components/modules/Topbar.astro';
+---
+<AppLayout title="Edit Produk - Mutastok">
+  <main class="app-shell">
+    <Sidebar role="owner" active="products" />
+    <section class="main">
+      <Topbar title="Edit produk" description="Perbarui informasi produk dan resep bahan baku" />
+      <div class="content product-create-page">
+        <a class="back-link" href="/products/">← Kembali ke daftar produk</a>
+        <article class="panel">
+          <div class="panel__header"><h2>Informasi produk</h2></div>
+          <form class="product-create-form" id="product-edit-form">
+            <div class="product-create-form__body">
+              <div class="product-form-grid">
+                <label class="form-field">
+                  <span>Nama produk</span>
+                  <input id="product-name" type="text" required />
+                </label>
+                <label class="form-field">
+                  <span>SKU / Barcode <small>(opsional)</small></span>
+                  <input id="product-sku" type="text" />
+                </label>
+                <label class="form-field">
+                  <span>Kategori</span>
+                  <select id="product-category">
+                    <option value="Minuman">Minuman</option>
+                    <option value="Makanan">Makanan</option>
+                    <option value="Snack">Snack</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </label>
+                <label class="form-field">
+                  <span>Harga jual</span>
+                  <input id="product-price" type="text" inputmode="numeric" autocomplete="off" required />
+                </label>
+                <label class="form-field">
+                  <span>Status</span>
+                  <select id="product-status">
+                    <option value="active">Aktif</option>
+                    <option value="draft">Revisi</option>
+                    <option value="inactive">Nonaktif</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="recipe-editor">
+                <div class="recipe-editor__header">
+                  <div>
+                    <strong>Resep bahan baku</strong>
+                    <small>Jumlah penggunaan per satu porsi.</small>
+                  </div>
+                  <button class="btn btn--secondary" id="add-recipe-row" type="button">+ Tambah bahan</button>
+                </div>
+                <div class="recipe-rows" id="recipe-rows"></div>
+              </div>
+
+              <div class="product-hpp-card">
+                <div class="product-hpp-card__header">
+                  <div><strong>Estimasi HPP per produk</strong><small>Berdasarkan resep dan harga modal satuan dasar.</small></div>
+                  <strong id="product-hpp-total">Rp0</strong>
+                </div>
+                <div class="product-hpp-breakdown" id="product-hpp-breakdown">Belum ada bahan pada resep.</div>
+                <div class="product-hpp-margin"><span>Margin kotor</span><strong id="product-hpp-margin">0%</strong></div>
+              </div>
+            </div>
+            <div class="product-create-form__footer">
+              <a class="btn btn--secondary" href="/products/">Batal</a>
+              <button class="btn btn--primary" type="submit">Simpan perubahan</button>
+            </div>
+          </form>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    type RecipeItem = { ingredientId: string; ingredientName: string; quantity: number; unit: string };
+    type Product = { id: string; name: string; sku: string; category: string; price: number; status: 'active' | 'draft' | 'inactive'; recipe: RecipeItem[] };
+    type Ingredient = { id: string; name: string; unit: string; baseUnit?: string; unitConversions?: Record<string, number> };
+
+    const PRODUCT_STORAGE_KEY = 'mutastok_products';
+    const INGREDIENT_STORAGE_KEY = 'mutastok_ingredients';
+    const INGREDIENT_COST_STORAGE_KEY = 'mutastok_ingredient_costs';
+    const defaultIngredientCosts: Record<string, number> = {
+      milk: 25000,
+      arabica: 180000,
+      'palm-sugar': 30000,
+      'green-tea': 200000
+    };
+    const defaultIngredients: Ingredient[] = [
+      { id: 'milk', name: 'Susu full cream', unit: 'L', baseUnit: 'L', unitConversions: { L: 1, ml: 0.001 } },
+      { id: 'arabica', name: 'Biji kopi arabika', unit: 'kg', baseUnit: 'kg', unitConversions: { kg: 1, gram: 0.001 } },
+      { id: 'palm-sugar', name: 'Gula aren', unit: 'kg', baseUnit: 'kg', unitConversions: { kg: 1, gram: 0.001 } },
+      { id: 'green-tea', name: 'Teh hijau', unit: 'kg', baseUnit: 'kg', unitConversions: { kg: 1, gram: 0.001 } }
+    ];
+    const defaultProducts: Product[] = [
+      { id: 'kopi-susu', name: 'Kopi Susu', sku: 'KS-001', category: 'Minuman', price: 28000, status: 'active', recipe: [
+        { ingredientId: 'arabica', ingredientName: 'Biji kopi arabika', quantity: 18, unit: 'gram' },
+        { ingredientId: 'milk', ingredientName: 'Susu full cream', quantity: 120, unit: 'ml' },
+        { ingredientId: 'palm-sugar', ingredientName: 'Gula aren', quantity: 20, unit: 'gram' }
+      ] },
+      { id: 'americano', name: 'Americano', sku: 'AM-001', category: 'Minuman', price: 22000, status: 'active', recipe: [
+        { ingredientId: 'arabica', ingredientName: 'Biji kopi arabika', quantity: 18, unit: 'gram' }
+      ] },
+      { id: 'croissant', name: 'Croissant', sku: 'CR-001', category: 'Makanan', price: 26000, status: 'active', recipe: [] },
+      { id: 'matcha-latte', name: 'Matcha Latte', sku: 'ML-001', category: 'Minuman', price: 33000, status: 'draft', recipe: [] }
+    ];
+
+    let ingredients: Ingredient[] = defaultIngredients;
+    let ingredientCosts: Record<string, number> = defaultIngredientCosts;
+    let products: Product[] = defaultProducts;
+    try {
+      const savedIngredients = localStorage.getItem(INGREDIENT_STORAGE_KEY);
+      if (savedIngredients) ingredients = JSON.parse(savedIngredients);
+      const savedCosts = localStorage.getItem(INGREDIENT_COST_STORAGE_KEY);
+      if (savedCosts) ingredientCosts = { ...defaultIngredientCosts, ...JSON.parse(savedCosts) };
+      const savedProducts = localStorage.getItem(PRODUCT_STORAGE_KEY);
+      if (savedProducts) products = JSON.parse(savedProducts);
+    } catch {}
+
+    const id = new URL(window.location.href).searchParams.get('id');
+    const product = products.find((item) => item.id === id);
+    if (!product) {
+      window.location.replace('/products/');
+    } else if (!localStorage.getItem(PRODUCT_STORAGE_KEY)) {
+      localStorage.setItem(PRODUCT_STORAGE_KEY, JSON.stringify(products));
+    }
+
+    const form = document.querySelector<HTMLFormElement>('#product-edit-form')!;
+    const recipeRows = document.querySelector<HTMLElement>('#recipe-rows')!;
+    const hppTotal = document.querySelector<HTMLElement>('#product-hpp-total')!;
+    const hppBreakdown = document.querySelector<HTMLElement>('#product-hpp-breakdown')!;
+    const hppMargin = document.querySelector<HTMLElement>('#product-hpp-margin')!;
+    const productPriceInput = document.querySelector<HTMLInputElement>('#product-price')!;
+
+    const formatRupiah = (value: number) =>
+      new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
+    const formatNominal = (value: number) =>
+      value > 0 ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value) : '';
+    const parseNominal = (input: HTMLInputElement) =>
+      Number(input.value.replace(/\./g, '').replace(/[^\d]/g, '')) || 0;
+    const setupNominal = (input: HTMLInputElement) => {
+      input.addEventListener('input', () => {
+        let digits = input.value.replace(/\D/g, '');
+        if (digits.length > 1) digits = digits.replace(/^0+(?=\d)/, '');
+        input.value = digits ? formatNominal(Number(digits)) : '';
+      });
+    };
+    setupNominal(productPriceInput);
+
+    const getActiveUnits = (ingredient: Ingredient) => {
+      const baseUnit = ingredient.baseUnit || ingredient.unit;
+      return Array.from(new Set([baseUnit, ...Object.keys(ingredient.unitConversions || {})]));
+    };
+
+    const updateHpp = () => {
+      let total = 0;
+      const breakdown: string[] = [];
+      recipeRows.querySelectorAll<HTMLElement>('.recipe-row').forEach((row) => {
+        const ingredientId = (row.querySelector('[data-recipe-ingredient]') as HTMLSelectElement)?.value;
+        const quantity = Number((row.querySelector('[data-recipe-quantity]') as HTMLInputElement)?.value) || 0;
+        const unit = (row.querySelector('[data-recipe-unit]') as HTMLSelectElement)?.value;
+        const ingredient = ingredients.find((item) => item.id === ingredientId);
+        if (!ingredient || quantity <= 0) return;
+        const baseUnit = ingredient.baseUnit || ingredient.unit;
+        const conversions = { [baseUnit]: 1, ...(ingredient.unitConversions || {}) };
+        const cost = quantity * (conversions[unit] || 1) * (ingredientCosts[ingredient.id] || 0);
+        total += cost;
+        breakdown.push(`<div class="hpp-breakdown-row"><span>${ingredient.name}</span><small>${quantity} ${unit}</small><strong>${formatRupiah(cost)}</strong></div>`);
+      });
+      hppTotal.textContent = formatRupiah(total);
+      hppBreakdown.innerHTML = breakdown.length ? breakdown.join('') : 'Belum ada bahan pada resep.';
+      const price = parseNominal(productPriceInput);
+      hppMargin.textContent = `${(price > 0 ? ((price - total) / price) * 100 : 0).toFixed(1)}%`;
+    };
+
+    const addRecipeRow = (item?: RecipeItem) => {
+      const row = document.createElement('div');
+      row.className = 'recipe-row';
+      row.innerHTML = `
+        <label class="form-field"><span>Bahan baku</span><select data-recipe-ingredient></select></label>
+        <label class="form-field"><span>Jumlah per porsi</span><input data-recipe-quantity type="number" min="0.000001" step="0.000001" value="${item?.quantity || ''}" required /></label>
+        <label class="form-field"><span>Satuan</span><select data-recipe-unit></select></label>
+        <button class="recipe-remove" type="button" aria-label="Hapus bahan">×</button>
+      `;
+      recipeRows.appendChild(row);
+      const ingredientSelect = row.querySelector<HTMLSelectElement>('[data-recipe-ingredient]')!;
+      const unitSelect = row.querySelector<HTMLSelectElement>('[data-recipe-unit]')!;
+      ingredientSelect.innerHTML = ingredients.map((ingredient) =>
+        `<option value="${ingredient.id}" ${item?.ingredientId === ingredient.id ? 'selected' : ''}>${ingredient.name}</option>`
+      ).join('');
+
+      const updateUnits = (preferSaved = false) => {
+        const ingredient = ingredients.find((entry) => entry.id === ingredientSelect.value);
+        if (!ingredient) return;
+        const available = getActiveUnits(ingredient);
+        const selected = preferSaved && item?.ingredientId === ingredient.id ? item.unit : (ingredient.baseUnit || ingredient.unit);
+        unitSelect.innerHTML = available.map((unit) =>
+          `<option value="${unit}" ${unit === selected ? 'selected' : ''}>${unit}</option>`
+        ).join('');
+        updateHpp();
+      };
+      ingredientSelect.addEventListener('change', () => updateUnits(false));
+      updateUnits(true);
+      row.querySelector('.recipe-remove')?.addEventListener('click', () => { row.remove(); updateHpp(); });
+      row.querySelectorAll('input, select').forEach((input) => {
+        input.addEventListener('input', updateHpp);
+        input.addEventListener('change', updateHpp);
+      });
+    };
+
+    if (product) {
+      document.querySelector<HTMLInputElement>('#product-name')!.value = product.name;
+      document.querySelector<HTMLInputElement>('#product-sku')!.value = product.sku;
+      document.querySelector<HTMLSelectElement>('#product-category')!.value = product.category;
+      productPriceInput.value = formatNominal(product.price);
+      document.querySelector<HTMLSelectElement>('#product-status')!.value = product.status;
+      product.recipe.forEach((item) => addRecipeRow(item));
+      if (!product.recipe.length) addRecipeRow();
+      updateHpp();
+    }
+
+    document.querySelector('#add-recipe-row')?.addEventListener('click', () => addRecipeRow());
+    productPriceInput.addEventListener('input', updateHpp);
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!product) return;
+      const name = document.querySelector<HTMLInputElement>('#product-name')!.value.trim();
+      const sku = document.querySelector<HTMLInputElement>('#product-sku')!.value.trim();
+      const category = document.querySelector<HTMLSelectElement>('#product-category')!.value;
+      const price = parseNominal(productPriceInput);
+      const status = document.querySelector<HTMLSelectElement>('#product-status')!.value as Product['status'];
+      if (!name || !Number.isFinite(price) || price < 0) return;
+
+      const recipe: RecipeItem[] = [];
+      recipeRows.querySelectorAll<HTMLElement>('.recipe-row').forEach((row) => {
+        const ingredientId = (row.querySelector('[data-recipe-ingredient]') as HTMLSelectElement).value;
+        const ingredient = ingredients.find((item) => item.id === ingredientId);
+        const quantity = Number((row.querySelector('[data-recipe-quantity]') as HTMLInputElement).value);
+        const unit = (row.querySelector('[data-recipe-unit]') as HTMLSelectElement).value;
+        if (ingredient && Number.isFinite(quantity) && quantity > 0) {
+          recipe.push({ ingredientId, ingredientName: ingredient.name, quantity, unit });
+        }
+      });
+
+      products = products.map((item) =>
+        item.id === product.id ? { ...item, name, sku, category, price, status, recipe } : item
+      );
+      localStorage.setItem(PRODUCT_STORAGE_KEY, JSON.stringify(products));
+      window.location.href = '/products/';
+    });
+  </script>
+</AppLayout>
