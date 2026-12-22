@@ -1,7 +1,8 @@
 {
   "name": "mutastok",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash"
   },
   "compatibility_date": "2026-12-22"
 }

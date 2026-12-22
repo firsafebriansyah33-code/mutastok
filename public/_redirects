@@ -6,6 +6,10 @@
 /products/ /products/index.html 200
 /ingredients /ingredients/ 301
 /ingredients/ /ingredients/index.html 200
+/ingredients/purchase /ingredients/purchase/ 301
+/ingredients/purchase/ /ingredients/purchase/index.html 200
+/ingredients/detail /ingredients/detail/ 301
+/ingredients/detail/ /ingredients/detail/index.html 200
 /users /users/ 301
 /users/ /users/index.html 200
 /reports /reports/ 301
