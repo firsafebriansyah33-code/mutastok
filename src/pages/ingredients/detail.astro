@@ -1,0 +1,538 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Sidebar from '../../components/modules/Sidebar.astro';
+import Topbar from '../../components/modules/Topbar.astro';
+import Badge from '../../components/atoms/Badge.astro';
+---
+<AppLayout title="Detail Bahan Baku - Mutastok">
+  <main class="app-shell">
+    <Sidebar role="owner" active="ingredients" />
+    <section class="main">
+      <Topbar title="Detail bahan baku" description="Informasi stok dan pengaturan satuan" />
+      <div class="content ingredient-detail-page">
+        <a class="back-link" href="/ingredients/">← Kembali ke inventori</a>
+
+        <article class="panel ingredient-detail-summary">
+          <div class="panel__header">
+            <div>
+              <h2 id="detail-name">Memuat bahan...</h2>
+              <p id="detail-mutation"></p>
+            </div>
+            <span id="detail-status"></span>
+          </div>
+          <div class="panel__body ingredient-detail-stats">
+            <div><span>Stok saat ini</span><strong id="detail-stock">-</strong></div>
+            <div><span>Stok minimum</span><strong id="detail-minimum">-</strong></div>
+            <div><span>Satuan dasar</span><strong id="detail-base-unit">-</strong></div>
+          </div>
+        </article>
+
+        <div class="ingredient-detail-grid">
+          <article class="panel">
+            <div class="panel__header">
+              <div>
+                <h2>Konversi satuan</h2>
+                <p class="panel-subtitle">Nilai setiap satuan dalam satuan dasar.</p>
+              </div>
+            </div>
+            <div class="panel__body">
+              <form class="conversion-form" id="conversion-form">
+                <label class="form-field">
+                  <span>Satuan</span>
+                  <select id="conversion-unit">
+                    <option value="">Pilih satuan</option>
+                  </select>
+                  <input id="new-conversion-unit" type="text" placeholder="Nama satuan baru" hidden />
+                </label>
+                <label class="form-field">
+                  <span>Nilai ke satuan dasar</span>
+                  <input id="conversion-factor" type="number" min="0.000001" step="0.000001" value="1" required />
+                </label>
+                <button class="btn btn--primary" type="submit">Simpan konversi</button>
+              </form>
+
+              <div class="conversion-preview" id="conversion-preview">
+                Pilih satuan untuk melihat hasil konversi.
+              </div>
+
+              <div class="conversion-table" id="conversion-table"></div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel__header"><h2>Pengaturan bahan</h2></div>
+            <div class="panel__body">
+              <form class="ingredient-settings-form" id="ingredient-settings-form">
+                <label class="form-field">
+                  <span>Nama bahan</span>
+                  <input id="edit-name" type="text" required />
+                </label>
+                <label class="form-field">
+                  <span>Satuan dasar</span>
+                  <select id="edit-base-unit"></select>
+                </label>
+                <label class="form-field">
+                  <span>Stok minimum</span>
+                  <input id="edit-minimum" type="number" min="0" step="0.01" required />
+                </label>
+                <button class="btn btn--primary" type="submit">Simpan pengaturan</button>
+              </form>
+            </div>
+          </article>
+        </div>
+
+        <article class="panel stock-adjustment-panel">
+          <div class="panel__header">
+            <div>
+              <h2>Penyesuaian stok</h2>
+              <p class="panel-subtitle">Tambah atau kurangi stok menggunakan satuan yang telah dikonversi.</p>
+            </div>
+          </div>
+          <div class="panel__body">
+            <form id="stock-adjustment-form">
+              <div class="adjustment-lines-header">
+                <label class="form-field adjustment-mode">
+                  <span>Stok tujuan</span>
+                  <input id="adjustment-target-summary" type="text" readonly value="0 satuan dasar" />
+                </label>
+                <button class="btn btn--secondary" id="add-adjustment-line" type="button">+ Tambah satuan</button>
+              </div>
+              <div class="adjustment-lines" id="adjustment-lines"></div>
+              <label class="form-field adjustment-reason">
+                <span>Keterangan penyesuaian</span>
+                <input id="adjustment-reason" type="text" placeholder="Contoh: Koreksi hasil opname" required />
+              </label>
+              <div class="adjustment-actions">
+                <div class="adjustment-preview" id="adjustment-preview">Total perubahan: 0 satuan dasar</div>
+                <button class="btn btn--primary" type="submit">Simpan penyesuaian</button>
+              </div>
+            </form>
+          </div>
+        </article>
+
+        <article class="panel stock-log-panel">
+          <div class="panel__header">
+            <div>
+              <h2>Log perubahan stok</h2>
+              <p class="panel-subtitle">Riwayat penyesuaian berdasarkan satuan pembelian dan satuan dasar.</p>
+            </div>
+          </div>
+          <div class="panel__body stock-log-table" id="stock-log-table"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    type Ingredient = {
+      id: string;
+      name: string;
+      quantity: number;
+      minimum: number;
+      unit: string;
+      mutation: string;
+      baseUnit?: string;
+      unitConversions?: Record<string, number>;
+    };
+
+    type StockLog = {
+      id: string;
+      ingredientId: string;
+      date: string;
+      mode: 'in' | 'out';
+      reason: string;
+      lines: Array<{ quantity: number; unit: string; baseAmount: number }>;
+      baseUnit: string;
+      baseAmount: number;
+      balanceBefore: number;
+      balanceAfter: number;
+    };
+
+    const STORAGE_KEY = 'mutastok_ingredients';
+    const UNIT_STORAGE_KEY = 'mutastok_units';
+    const STOCK_LOG_STORAGE_KEY = 'mutastok_stock_logs';
+    const defaultUnits = ['gram', 'kg', 'ml', 'L', 'pcs', 'pack', 'box', 'sachet', 'cm'];
+    const defaults: Ingredient[] = [
+      { id: 'milk', name: 'Susu full cream', quantity: 2, minimum: 5, unit: 'L', mutation: 'Stok masuk - 10 L', baseUnit: 'L', unitConversions: { L: 1, ml: 0.001 } },
+      { id: 'arabica', name: 'Biji kopi arabika', quantity: 1.4, minimum: 2, unit: 'kg', mutation: 'Penjualan - 20 g', baseUnit: 'kg', unitConversions: { kg: 1, gram: 0.001, sachet: 0.001, pack: 0.05 } },
+      { id: 'palm-sugar', name: 'Gula aren', quantity: 2.1, minimum: 3, unit: 'kg', mutation: 'Penyesuaian + 1 kg', baseUnit: 'kg', unitConversions: { kg: 1, gram: 0.001 } },
+      { id: 'green-tea', name: 'Teh hijau', quantity: 8, minimum: 1, unit: 'kg', mutation: 'Penyesuaian + 1 kg', baseUnit: 'kg', unitConversions: { kg: 1, gram: 0.001, sachet: 0.005, pack: 0.05 } }
+    ];
+
+    let ingredients: Ingredient[] = defaults;
+    let sharedUnits: string[] = defaultUnits;
+    let stockLogs: StockLog[] = [];
+    try {
+      const savedIngredients = localStorage.getItem(STORAGE_KEY);
+      if (savedIngredients) ingredients = JSON.parse(savedIngredients);
+      const savedUnits = localStorage.getItem(UNIT_STORAGE_KEY);
+      if (savedUnits) sharedUnits = JSON.parse(savedUnits);
+      const savedLogs = localStorage.getItem(STOCK_LOG_STORAGE_KEY);
+      if (savedLogs) stockLogs = JSON.parse(savedLogs);
+    } catch {}
+
+    ingredients = ingredients.map((ingredient) => ({
+      ...ingredient,
+      baseUnit: ingredient.baseUnit || ingredient.unit,
+      unitConversions: ingredient.unitConversions || { [ingredient.unit]: 1 }
+    }));
+
+    const id = new URL(window.location.href).searchParams.get('id');
+    let ingredient = ingredients.find((item) => item.id === id);
+
+    if (!ingredient) {
+      ingredient = ingredients[0];
+    }
+
+    const formatNumber = (value: number) =>
+      new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 }).format(value);
+
+    const getConversions = () =>
+      ({ [ingredient!.baseUnit!]: 1, ...(ingredient!.unitConversions || {}) });
+
+    const save = () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(ingredients));
+    };
+
+    const render = () => {
+      const baseUnit = ingredient!.baseUnit!;
+      const status = ingredient!.quantity < ingredient!.minimum * 0.5
+        ? { label: 'Kritis', tone: 'red' }
+        : ingredient!.quantity < ingredient!.minimum
+          ? { label: 'Rendah', tone: 'amber' }
+          : { label: 'Aman', tone: 'green' };
+
+      document.querySelector('#detail-name')!.textContent = ingredient!.name;
+      document.querySelector('#detail-mutation')!.textContent = ingredient!.mutation;
+      document.querySelector('#detail-stock')!.textContent = `${formatNumber(ingredient!.quantity)} ${baseUnit}`;
+      document.querySelector('#detail-minimum')!.textContent = `${formatNumber(ingredient!.minimum)} ${baseUnit}`;
+      document.querySelector('#detail-base-unit')!.textContent = baseUnit;
+      document.querySelector('#detail-status')!.innerHTML =
+        `<span class="badge badge--${status.tone}">${status.label}</span>`;
+
+      const editName = document.querySelector<HTMLInputElement>('#edit-name')!;
+      const editMinimum = document.querySelector<HTMLInputElement>('#edit-minimum')!;
+      const editBaseUnit = document.querySelector<HTMLSelectElement>('#edit-base-unit')!;
+      editName.value = ingredient!.name;
+      editMinimum.value = String(ingredient!.minimum);
+      editBaseUnit.innerHTML = sharedUnits.map((unit) =>
+        `<option value="${unit}" ${unit === baseUnit ? 'selected' : ''}>${unit}</option>`
+      ).join('');
+
+      const conversions = getConversions();
+      const conversionUnit = document.querySelector<HTMLSelectElement>('#conversion-unit')!;
+      const selectedUnit = conversionUnit.value;
+      conversionUnit.innerHTML = `
+        <option value="">Pilih satuan</option>
+        ${sharedUnits.map((unit) => `<option value="${unit}" ${unit === selectedUnit ? 'selected' : ''}>${unit}</option>`).join('')}
+        <option value="__new__">+ Buat satuan baru</option>
+      `;
+
+      const table = document.querySelector<HTMLElement>('#conversion-table')!;
+      table.innerHTML = `
+        <div class="conversion-table__head"><span>Satuan</span><span>Nilai ke satuan dasar</span><span>Contoh konversi</span><span></span></div>
+        ${Object.entries(conversions).map(([unit, factor]) => `
+          <div class="conversion-table__row">
+            <strong>${unit}</strong>
+            ${unit === baseUnit
+              ? `<span>${formatNumber(factor)} ${baseUnit}</span>`
+              : `
+                <label class="conversion-factor-edit">
+                  <input
+                    type="number"
+                    min="0.000001"
+                    step="0.000001"
+                    value="${factor}"
+                    data-edit-factor="${unit}"
+                    aria-label="Faktor konversi ${unit}"
+                  />
+                  <span>${baseUnit}</span>
+                </label>
+              `}
+            <span>1 ${unit} = ${formatNumber(factor)} ${baseUnit}</span>
+            ${unit === baseUnit
+              ? '<small>Satuan dasar</small>'
+              : `<div class="conversion-actions">
+                  <button type="button" class="conversion-edit" data-edit-conversion="${unit}">Edit</button>
+                  <button type="button" class="conversion-remove" data-remove-conversion="${unit}">Hapus</button>
+                </div>`}
+          </div>
+        `).join('')}
+      `;
+
+      table.querySelectorAll<HTMLButtonElement>('[data-edit-conversion]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const unit = button.dataset.editConversion!;
+          const input = table.querySelector<HTMLInputElement>(`[data-edit-factor="${unit}"]`);
+          const factor = Number(input?.value);
+          if (!input || !Number.isFinite(factor) || factor <= 0) {
+            input?.focus();
+            input?.reportValidity();
+            return;
+          }
+          ingredient!.unitConversions = {
+            ...(ingredient!.unitConversions || {}),
+            [unit]: factor
+          };
+          save();
+          render();
+        });
+      });
+
+      table.querySelectorAll<HTMLButtonElement>('[data-remove-conversion]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const unit = button.dataset.removeConversion!;
+          if (!confirm(`Hapus konversi satuan ${unit}?`)) return;
+          delete ingredient!.unitConversions![unit];
+          save();
+          render();
+        });
+      });
+
+      renderStockLogs();
+    };
+
+    const adjustmentLines = document.querySelector<HTMLElement>('#adjustment-lines')!;
+    const adjustmentPreview = document.querySelector<HTMLElement>('#adjustment-preview')!;
+
+    const updateAdjustmentPreview = () => {
+      const conversions = getConversions();
+      let total = 0;
+      adjustmentLines.querySelectorAll<HTMLElement>('.adjustment-line').forEach((line) => {
+        const quantity = Number((line.querySelector('[data-adjustment-quantity]') as HTMLInputElement)?.value) || 0;
+        const unit = (line.querySelector('[data-adjustment-unit]') as HTMLSelectElement)?.value;
+        total += quantity * (conversions[unit] || 1);
+      });
+      const targetInput = document.querySelector<HTMLInputElement>('#adjustment-target-summary')!;
+      targetInput.value = `${formatNumber(total)} ${ingredient!.baseUnit}`;
+      const difference = total - ingredient!.quantity;
+      if (difference === 0) {
+        adjustmentPreview.textContent = `Stok sudah sesuai: ${formatNumber(total)} ${ingredient!.baseUnit}`;
+      } else if (difference > 0) {
+        adjustmentPreview.textContent = `Sistem mendeteksi penambahan ${formatNumber(difference)} ${ingredient!.baseUnit}`;
+      } else {
+        adjustmentPreview.textContent = `Sistem mendeteksi pengurangan ${formatNumber(Math.abs(difference))} ${ingredient!.baseUnit}`;
+      }
+    };
+
+    const addAdjustmentLine = (unit?: string, quantity = '') => {
+      const conversions = getConversions();
+      const line = document.createElement('div');
+      line.className = 'adjustment-line';
+      line.innerHTML = `
+        <label class="form-field">
+          <span>Jumlah</span>
+          <input data-adjustment-quantity type="number" min="0.000001" step="0.000001" value="${quantity}" placeholder="0" required />
+        </label>
+        <label class="form-field">
+          <span>Satuan</span>
+          <select data-adjustment-unit>
+            ${Object.keys(conversions).map((item) =>
+              `<option value="${item}" ${item === unit ? 'selected' : ''}>${item}</option>`
+            ).join('')}
+          </select>
+        </label>
+        <div class="form-field adjustment-line-preview">
+          <span>Konversi</span>
+          <strong data-adjustment-line-preview>-</strong>
+        </div>
+        <button class="remove-adjustment-line" type="button" aria-label="Hapus baris">×</button>
+      `;
+      adjustmentLines.appendChild(line);
+
+      const quantityInput = line.querySelector<HTMLInputElement>('[data-adjustment-quantity]')!;
+      const unitSelect = line.querySelector<HTMLSelectElement>('[data-adjustment-unit]')!;
+      const linePreview = line.querySelector<HTMLElement>('[data-adjustment-line-preview]')!;
+
+      const updateLine = () => {
+        const lineQuantity = Number(quantityInput.value) || 0;
+        const factor = conversions[unitSelect.value] || 1;
+        linePreview.textContent = `${formatNumber(lineQuantity * factor)} ${ingredient!.baseUnit}`;
+        updateAdjustmentPreview();
+      };
+
+      quantityInput.addEventListener('input', updateLine);
+      unitSelect.addEventListener('change', updateLine);
+      line.querySelector('.remove-adjustment-line')?.addEventListener('click', () => {
+        line.remove();
+        if (!adjustmentLines.querySelector('.adjustment-line')) addAdjustmentLine();
+        updateAdjustmentPreview();
+      });
+      updateLine();
+    };
+
+    document.querySelector('#add-adjustment-line')?.addEventListener('click', () => addAdjustmentLine());
+
+    const renderStockLogs = () => {
+      const table = document.querySelector<HTMLElement>('#stock-log-table');
+      if (!table) return;
+      const ingredientLogs = stockLogs
+        .filter((log) => log.ingredientId === ingredient!.id)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      if (!ingredientLogs.length) {
+        table.innerHTML = '<div class="stock-log-empty">Belum ada perubahan stok untuk bahan ini.</div>';
+        return;
+      }
+
+      table.innerHTML = `
+        <div class="stock-log-head">
+          <span>Tanggal</span><span>Keterangan</span><span>Perubahan</span><span>Saldo</span>
+        </div>
+        ${ingredientLogs.map((log) => {
+          const lineText = log.lines.map((line) =>
+            `${formatNumber(line.quantity)} ${line.unit} (${formatNumber(line.baseAmount)} ${log.baseUnit})`
+          ).join(', ');
+          const sign = log.mode === 'in' ? '+' : '-';
+          return `
+            <div class="stock-log-row">
+              <time>${new Date(log.date).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</time>
+              <div><strong>${log.reason}</strong><small>${lineText}</small></div>
+              <strong class="${log.mode === 'in' ? 'stock-log-in' : 'stock-log-out'}">${sign}${formatNumber(log.baseAmount)} ${log.baseUnit}</strong>
+              <span>${formatNumber(log.balanceBefore)} → ${formatNumber(log.balanceAfter)} ${log.baseUnit}</span>
+            </div>
+          `;
+        }).join('')}
+      `;
+    };
+
+    document.querySelector('#stock-adjustment-form')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const reason = document.querySelector<HTMLInputElement>('#adjustment-reason')!.value.trim();
+      const conversions = getConversions();
+      const lines: Array<{ quantity: number; unit: string; baseAmount: number }> = [];
+
+      for (const line of Array.from(adjustmentLines.querySelectorAll<HTMLElement>('.adjustment-line'))) {
+        const quantity = Number((line.querySelector('[data-adjustment-quantity]') as HTMLInputElement).value);
+        const unit = (line.querySelector('[data-adjustment-unit]') as HTMLSelectElement).value;
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+          (line.querySelector('[data-adjustment-quantity]') as HTMLInputElement).reportValidity();
+          return;
+        }
+        lines.push({ quantity, unit, baseAmount: quantity * (conversions[unit] || 1) });
+      }
+
+      if (!reason || !lines.length) return;
+      const targetAmount = lines.reduce((sum, line) => sum + line.baseAmount, 0);
+      const balanceBefore = ingredient!.quantity;
+      const difference = targetAmount - balanceBefore;
+      if (difference === 0) {
+        alert('Stok tujuan sama dengan stok saat ini.');
+        return;
+      }
+      const mode = difference > 0 ? 'in' : 'out';
+      const baseAmount = Math.abs(difference);
+      ingredient!.quantity = targetAmount;
+      const balanceAfter = ingredient!.quantity;
+      ingredient!.unit = ingredient!.baseUnit!;
+      ingredient!.mutation = `${mode === 'in' ? 'Penyesuaian +' : 'Penyesuaian -'} ${formatNumber(baseAmount)} ${ingredient!.baseUnit}`;
+
+      stockLogs.push({
+        id: `${Date.now()}-${stockLogs.length}`,
+        ingredientId: ingredient!.id,
+        date: new Date().toISOString(),
+        mode,
+        reason,
+        lines,
+        baseUnit: ingredient!.baseUnit!,
+        baseAmount,
+        balanceBefore,
+        balanceAfter
+      });
+
+      localStorage.setItem(STOCK_LOG_STORAGE_KEY, JSON.stringify(stockLogs));
+      save();
+      render();
+      adjustmentLines.innerHTML = '';
+      addAdjustmentLine();
+      document.querySelector<HTMLInputElement>('#adjustment-reason')!.value = '';
+      updateAdjustmentPreview();
+    });
+
+    addAdjustmentLine();
+
+    const conversionUnit = document.querySelector<HTMLSelectElement>('#conversion-unit')!;
+    const newConversionUnit = document.querySelector<HTMLInputElement>('#new-conversion-unit')!;
+    const conversionFactor = document.querySelector<HTMLInputElement>('#conversion-factor')!;
+    const conversionPreview = document.querySelector<HTMLElement>('#conversion-preview')!;
+
+    conversionUnit.addEventListener('change', () => {
+      const isNew = conversionUnit.value === '__new__';
+      newConversionUnit.hidden = !isNew;
+      newConversionUnit.required = isNew;
+      if (isNew) newConversionUnit.focus();
+      updateConversionPreview();
+    });
+
+    const updateConversionPreview = () => {
+      const unit = conversionUnit.value === '__new__'
+        ? newConversionUnit.value.trim()
+        : conversionUnit.value;
+      const factor = Number(conversionFactor.value) || 0;
+      if (!unit) {
+        conversionPreview.textContent = 'Pilih satuan untuk melihat hasil konversi.';
+        return;
+      }
+      conversionPreview.innerHTML = `1 <strong>${unit}</strong> = <strong>${formatNumber(factor)} ${ingredient!.baseUnit}</strong>`;
+    };
+
+    conversionFactor.addEventListener('input', updateConversionPreview);
+    newConversionUnit.addEventListener('input', updateConversionPreview);
+
+    document.querySelector('#conversion-form')!.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const unit = conversionUnit.value === '__new__'
+        ? newConversionUnit.value.trim()
+        : conversionUnit.value;
+      const factor = Number(conversionFactor.value);
+      if (!unit || !Number.isFinite(factor) || factor <= 0) return;
+
+      if (!sharedUnits.includes(unit)) {
+        sharedUnits.push(unit);
+        localStorage.setItem(UNIT_STORAGE_KEY, JSON.stringify(sharedUnits));
+      }
+
+      ingredient!.unitConversions = {
+        ...(ingredient!.unitConversions || {}),
+        [ingredient!.baseUnit!]: 1,
+        [unit]: factor
+      };
+      if (unit === ingredient!.baseUnit) ingredient!.unitConversions![unit] = 1;
+      save();
+      render();
+      updateConversionPreview();
+    });
+
+    document.querySelector('#ingredient-settings-form')!.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = document.querySelector<HTMLInputElement>('#edit-name')!.value.trim();
+      const baseUnit = document.querySelector<HTMLSelectElement>('#edit-base-unit')!.value;
+      const minimum = Number(document.querySelector<HTMLInputElement>('#edit-minimum')!.value);
+      if (!name) return;
+
+      ingredient!.name = name;
+      ingredient!.minimum = Number.isFinite(minimum) ? minimum : 0;
+
+      const oldBaseUnit = ingredient!.baseUnit!;
+      const conversions = getConversions();
+      if (oldBaseUnit !== baseUnit) {
+        const amountInOldBase = ingredient!.quantity;
+        const newBaseToOldBase = conversions[baseUnit] || 1;
+        ingredient!.quantity = newBaseToOldBase > 0
+          ? amountInOldBase / newBaseToOldBase
+          : amountInOldBase;
+      }
+
+      ingredient!.baseUnit = baseUnit;
+      ingredient!.unit = baseUnit;
+      ingredient!.unitConversions = {
+        ...(ingredient!.unitConversions || {}),
+        [baseUnit]: 1
+      };
+      save();
+      render();
+    });
+
+    render();
+  </script>
+</AppLayout>

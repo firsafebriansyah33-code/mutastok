@@ -1,142 +1,178 @@
-# PRD - Mutastok v0.1
+# PRD - Mutastok v0.2
 
 ## 1. Tujuan Produk
 
-Menyediakan template POS offline dengan mutasi stok otomatis berbasis resep untuk UMKM dan menjadikannya dapat dijual sebagai lisensi berbasis outlet.
+Mutastok menyediakan POS offline untuk UMKM yang mengelola penjualan, resep, bahan baku, pembelian, stok, satuan konversi, dan audit stok dalam satu aplikasi.
 
-## 2. Target Pengguna
+## 2. Pengguna
 
-- Pemilik restoran, kafe, toko makanan, atau outlet produk dengan resep.
-- Manajer yang mengelola stok bahan.
-- Kasir yang memproses penjualan harian.
-- Penyedia implementasi yang menginstal aplikasi ke setiap outlet.
+- Pemilik: mengelola bahan, pembelian, produk, resep, supplier, laporan, dan pengaturan.
+- Manajer: mencatat pembelian, penyesuaian stok, dan memantau minimum stok.
+- Kasir: memproses penjualan dan pembayaran.
+- Administrator: mengelola lisensi, perangkat, dan outlet.
 
-## 3. Pengalaman Pengguna Utama
+## 3. Fitur Bahan Baku
 
-### 3.1 Setup Outlet
+### 3.1 Inventori
 
-Pengguna memasukkan nama outlet, alamat, mata uang, satuan default, dan informasi shift.
+- Menampilkan nama bahan, stok dalam satuan dasar, stok minimum, mutasi terakhir, dan status.
+- Nama bahan dapat dibuka menuju halaman detail.
+- Stok minimum diatur pada halaman detail bahan.
 
-### 3.2 Aktivasi Lisensi
+### 3.2 Satuan Global
 
-Pada tahap dengan internet:
+- Satuan dapat dibuat dari halaman Pengaturan.
+- Satuan tersedia lintas bahan dan dapat dipakai kembali.
+- Contoh satuan: gram, kg, ml, L, pcs, pack, box, sachet, dan cm.
 
-1. Pengguna memasukkan license key.
-2. Sistem mengirim identitas perangkat ke API pusat.
-3. Sistem menyimpan lisensi bertanda digital.
-4. Aplikasi memvalidasi batas outlet dan perangkat.
-5. Aplikasi dapat digunakan offline dalam masa toleransi.
+### 3.3 Konversi Satuan
 
-### 3.3 Penjualan
+- Setiap bahan memiliki satu satuan dasar.
+- Setiap satuan pembelian memiliki faktor konversi langsung ke satuan dasar.
+- Faktor konversi dapat dibuat dan diperbarui pada halaman detail bahan.
+- Konversi berlebih dapat dihapus.
+- Semua stok internal dihitung dalam satuan dasar.
 
-Kasir dapat mencari produk, menambahkan ke keranjang, memilih pembayaran, menyelesaikan transaksi, dan mencetak struk.
+Contoh:
 
-Penjualan harus menolak produk yang stok bahan utamanya tidak mencukupi kecuali pengguna berwenang memilih `ALLOW_NEGATIVE_WITH_REASON`.
+```text
+Teh: satuan dasar kg
+1 gram = 0.001 kg
+1 sachet = 0.005 kg
+1 pack = 0.05 kg
+```
 
-### 3.4 Mutasi Stok
+### 3.4 Penyesuaian Stok
 
-Setiap perubahan stok dicatat sebagai mutation immutabel:
+- Penyesuaian menggunakan satu atau beberapa baris satuan.
+- Pengguna memasukkan stok tujuan dalam satuan yang tersedia.
+- Sistem mengubah jumlah setiap satuan menjadi satuan dasar.
+- Sistem otomatis menentukan apakah perubahan merupakan penambahan atau pengurangan.
+- Selisih negatif dan positif ditolak atau diproses sesuai validasi stok.
+- Setiap penyesuaian wajib memiliki keterangan.
+- Sistem menyimpan saldo sebelum, saldo sesudah, detail satuan, alasan, dan waktu.
+
+## 4. Pembelian Bahan Baku
+
+Pembelian memiliki halaman khusus di `/ingredients/purchase/`.
+
+### 4.1 Informasi pembelian
+
+- Tanggal pembelian.
+- Nama pemasok opsional.
+- Nomor invoice opsional.
+- Catatan opsional.
+
+### 4.2 Daftar bahan melalui modal
+
+Pengguna menambah atau mengedit bahan melalui dialog modal.
+
+Setiap item dapat berupa:
+
+- **Bahan lama**: memilih bahan, satuan, jumlah, harga, dan diskon.
+- **Bahan baru**: memasukkan nama, satuan dasar, satuan pembelian, faktor konversi, harga, dan diskon.
+
+Daftar hasil ditampilkan sebagai tabel ringkas berisi nama, jumlah, konversi, harga, diskon, serta aksi edit/hapus.
+
+### 4.3 Nominal pembelian
+
+Ringkasan dapat menghitung:
+
+- Subtotal bahan.
+- Diskon per bahan.
+- Diskon tambahan pembelian.
+- Potongan atau tambahan sebelum PPN.
+- PPN.
+- Potongan atau tambahan sesudah PPN.
+- Grand total.
+
+Setiap potongan/tambahan dapat dipilih sebagai nominal atau persentase.
+
+Urutan perhitungan:
+
+```text
+1. Subtotal
+2. Kurangi diskon per bahan
+3. Kurangi diskon pembelian
+4. Terapkan adjustment sebelum PPN
+5. Hitung PPN dari dasar PPN
+6. Terapkan adjustment sesudah PPN
+7. Grand total
+```
+
+PPN hanya memakai tarif persentase. Nominal PPN ditampilkan sebagai hasil perhitungan, bukan input manual.
+
+## 5. Dampak PPN pada HPP
+
+PPN tidak boleh otomatis menjadikan seluruh nominal pembelian sebagai biaya bahan. Status PPN kredit memerlukan konfigurasi:
+
+- PPN dapat dikreditkan: PPN dipisahkan dari biaya HPP dan dicatat sebagai pajak masukan.
+- PPN tidak dapat dikreditkan: PPN menjadi komponen biaya pembelian dan dapat dimasukkan ke harga pokok bahan.
+- Ongkir dan biaya pembelian langsung dapat dialokasikan ke bahan sesuai kebijakan.
+- Diskon mengurangi biaya pembelian sebelum alokasi HPP.
+
+Harga modal per satuan dasar dihitung sebagai biaya yang dikapitalisasi dibagi stok dalam satuan dasar.
+
+## 6. Mutasi Stok
+
+Semua perubahan stok dibuat sebagai mutasi audit:
 
 - `PURCHASE`
 - `SALE`
 - `SALE_REVERSAL`
-- `ADJUSTMENT`
-- `TRANSFER`
+- `ADJUSTMENT_IN`
+- `ADJUSTMENT_OUT`
 - `WASTAGE`
 - `INITIAL`
 
-Saldo stok dihitung dari data inventory dan diperbarui atomik dalam transaksi yang sama dengan penjualan.
+Saldo dihitung dari mutasi dan saldo atomik, bukan hanya dari tampilan laporan.
 
-## 4. Persyaratan Fungsional
+## 7. Persyaratan Fungsional
 
 | ID | Persyaratan | Penerimaan |
 |---|---|---|
-| FR-01 | Admin dapat membuat, mengubah, dan menonaktifkan produk | Produk aktif tersedia di POS |
-| FR-02 | Admin dapat membuat resep produk | Semua item resep menunjuk bahan valid |
-| FR-03 | Sistem mengubah satuan resep ke satuan stok | Konversi dapat diaudit |
-| FR-04 | Kasir dapat menyelesaikan transaksi penjualan | Penjualan dan mutasi tersimpan atomik |
-| FR-05 | Sistem mencegah stok negatif default | Transaksi ditolak jika bahan tidak cukup |
-| FR-06 | Refund/void membuat mutasi kebalikan | Saldo dan laporan seimbang |
-| FR-07 | Admin dapat mencatat penerimaan pembelian | Harga dan kuantitas tersimpan |
-| FR-08 | Manajer dapat menyesuaikan stok dengan alasan | Tidak dapat menyesuaikan tanpa alasan |
-| FR-09 | Sistem menampilkan stok minimum | Peringatan muncul saat stok melewati ambang |
-| FR-10 | Sistem menyediakan laporan penjualan harian | Filter tanggal dan outlet tersedia |
-| FR-11 | Sistem menyediakan laporan mutasi | Filter bahan, tipe, dan tanggal tersedia |
-| FR-12 | Sistem menyimpan riwayat pengguna pada perubahan sensitif | Nama pengguna dan waktu tercatat |
-| FR-13 | Sistem membuat backup otomatis | Backup dibuat sesuai jadwal dan dapat dipulihkan |
-| FR-14 | Sistem dapat validasi lisensi offline | Lisensi ditandatangani dan masa toleransi tercatat |
-| FR-15 | Sistem membatasi jumlah outlet/perangkat | Aktivasi melebihi batas ditolak |
+| FR-01 | Membuat dan mengubah produk | Produk aktif tersedia di POS |
+| FR-02 | Membuat resep produk | Semua bahan menunjuk satuan valid |
+| FR-03 | Mengonversi resep ke satuan dasar | Faktor konversi dapat diaudit |
+| FR-04 | Menyelesaikan penjualan | Penjualan dan stok tersimpan atomik |
+| FR-05 | Mencegah stok negatif default | Transaksi ditolak jika stok tidak cukup |
+| FR-06 | Membuat bahan baru saat pembelian | Bahan, satuan, dan konversi tersimpan |
+| FR-07 | Membeli satu atau banyak bahan | Satu pembelian menyimpan banyak item |
+| FR-08 | Mengedit satuan konversi | Faktor lama dapat diperbarui |
+| FR-09 | Menghapus konversi berlebih | Konversi tidak digunakan kembali |
+| FR-10 | Menyesuaikan stok dengan satuan | Sistem menghitung target dan selisih |
+| FR-11 | Membuat log perubahan stok | Saldo sebelum/sesudah dan alasan tersimpan |
+| FR-12 | Menghitung PPN persentase | Nominal PPN merupakan hasil perhitungan |
+| FR-13 | Menambah biaya sebelum atau sesudah PPN | Urutan perhitungan tidak bertukar |
+| FR-14 | Menyesuaikan HPP berdasarkan PPN kredit | PPN tidak dikapitalisasi jika dapat dikreditkan |
+| FR-15 | Menampilkan stok minimum | Peringatan muncul pada ambang minimum |
+| FR-16 | Membuat laporan mutasi | Filter bahan, tipe, dan tanggal tersedia |
+| FR-17 | Melindungi data sensitif | Password dan lisensi aman |
 
-## 5. Persyaratan Non-Fungsional
+## 8. Persyaratan Non-Fungsional
 
-| ID | Persyaratan | Target v0.1 |
+| ID | Persyaratan | Target |
 |---|---|---|
-| NFR-01 | Operasi POS tanpa internet | 100% fungsi inti tetap tersedia |
-| NFR-02 | Respons pencarian produk | < 300 ms pada dataset normal |
-| NFR-03 | Penyimpanan terdistribusi | SQLite per outlet |
-| NFR-04 | Konsistensi | Transaksi database memakai `BEGIN/COMMIT/ROLLBACK` |
-| NFR-05 | Backup | Otomatis harian dan restore tersertifikasi |
-| NFR-06 | Keamanan lokal | Password hash dan lisensi bertanda digital |
-| NFR-07 | Availability | Tidak bergantung pada Cloudflare untuk POS |
-| NFR-08 | Observability | Log aplikasi lokal dan error report opsional |
-| NFR-09 | Portability | Kontrak API lisensi terpisah dari implementasi pusat |
-| NFR-10 | Recoverability | Backup dapat dipulihkan ke perangkat baru |
+| NFR-01 | Operasi offline | Fungsi inti tetap tersedia |
+| NFR-02 | Akurasi konversi | Faktornya memakai desimal dan dicek valid |
+| NFR-03 | Konsistensi stok | Mutasi dan saldo memakai transaksi atomik |
+| NFR-04 | Audit | Setiap perubahan tersimpan dengan waktu dan pengguna |
+| NFR-05 | Respons UI | Pengalaman modal cepat dan tidak menggeser layout |
+| NFR-06 | Backup | Riwayat dan stok dapat dipulihkan |
+| NFR-07 | Portabilitas | Implementasi desktop dan portal terpisah |
 
-## 6. Model Lisensi v0.1
+## 9. Pengujian Utama
 
-| Paket | Outlet | Perangkat | Operasi offline |
-|---|---:|---:|---|
-| Starter | 1 | 1–2 | Ya |
-| Multi-outlet | Sesuai lisensi | Sesuai lisensi | Ya per outlet |
-| Enterprise | Sesuai kontrak | Sesuai kontrak | Ya |
-
-Lisensi permanen dapat dicabut sebagai perangkat, tetapi tidak boleh mematikan operasi POS lokal tanpa masa toleransi dan pencatatan yang jelas.
-
-## 7. API Pusat Minimum
-
-```text
-POST   /api/v1/licenses/activate
-POST   /api/v1/licenses/validate
-POST   /api/v1/devices/register
-GET    /api/v1/updates/manifest
-GET    /api/v1/health
-```
-
-Belum ada endpoint sinkronisasi data outlet pada v0.1.
-
-## 8. Batasan Pengujian
-
-- Penjualan satu produk dan beberapa produk.
-- Resep dengan satuan gram, kilogram, mililiter, dan liter.
-- Stok cukup dan stok tidak cukup.
-- Void/refund penuh.
-- Penerimaan barang.
-- Penyesuaian stok positif dan negatif.
-- Gagal aplikasi saat transaksi berlanjut.
-- Internet mati saat transaksi.
-- Aktivasi lisensi berhasil dan gagal.
-- Restore backup.
-- Hak akses kasir dan manajer.
-
-## 9. Rencana Deliverable
-
-1. Skema database lokal dan migrasi.
-2. Modul master produk, bahan, resep, dan satuan.
-3. Modul POS dan pembayaran.
-4. Modul mutasi stok.
-5. Modul refund/void.
-6. Modul shift kasir dan laporan.
-7. Modul backup/restore.
-8. Modul lisensi offline.
-9. Portal lisensi Cloudflare.
-10. Installer desktop Windows.
-
-## 10. Metode Stack Target
-
-- Frontend desktop: Astro dengan komponen interaktif.
-- Runtime: Tauri.
-- Database lokal: SQLite.
-- Backend lokal: Rust/Tauri atau service lokal Node.js.
-- Pusat lisensi: Astro + Cloudflare Pages Functions.
-- Database pusat: Cloudflare D1 untuk v0.1.
-- Update dan installer: R2 atau CDN.
+- Pembelian satu bahan dan banyak bahan.
+- Bahan lama dan bahan baru.
+- Konversi box, sachet, pack, gram, kg, ml, dan pcs.
+- Edit dan hapus konversi satuan.
+- Penambahan dan pengurangan stok melalui stok tujuan.
+- Pengurangan melebihi stok tersedia.
+- PPN 11%, 0%, dan tarif khusus.
+- Diskon nominal dan persentase.
+- Ongkir sesudah PPN.
+- Fee sebelum PPN.
+- PPN dapat dikreditkan atau tidak.
+- Penjualan menggunakan HPP aktual.
+- Refund dan void stok.

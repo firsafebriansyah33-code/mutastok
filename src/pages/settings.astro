@@ -12,6 +12,22 @@ import Badge from '../components/atoms/Badge.astro';
       <div class="content">
         <div class="dashboard-grid">
           <article class="panel">
+            <div class="panel__header">
+              <h2>Satuan global</h2>
+              <Badge tone="green">Dapat dipakai semua bahan</Badge>
+            </div>
+            <div class="panel__body">
+              <form class="unit-create-form" id="unit-create-form">
+                <label class="form-field">
+                  <span>Nama satuan baru</span>
+                  <input id="unit-name" type="text" placeholder="Contoh: karung" required />
+                </label>
+                <button class="btn btn--primary" type="submit">+ Tambah satuan</button>
+              </form>
+              <div class="unit-list" id="unit-list"></div>
+            </div>
+          </article>
+          <article class="panel">
             <div class="panel__header"><h2>Outlet aktif</h2><Badge tone="green">Terhubung</Badge></div>
             <div class="panel__body">
               <div class="stock-list">
@@ -32,4 +48,50 @@ import Badge from '../components/atoms/Badge.astro';
       </div>
     </section>
   </main>
+
+  <script>
+    const UNIT_STORAGE_KEY = 'mutastok_units';
+    const defaultUnits = ['gram', 'kg', 'ml', 'L', 'pcs', 'pack', 'box', 'sachet', 'cm'];
+    let units: string[] = defaultUnits;
+
+    try {
+      const saved = localStorage.getItem(UNIT_STORAGE_KEY);
+      if (saved) units = JSON.parse(saved);
+    } catch {}
+
+    const unitList = document.querySelector<HTMLElement>('#unit-list')!;
+    const unitForm = document.querySelector<HTMLFormElement>('#unit-create-form')!;
+    const unitNameInput = document.querySelector<HTMLInputElement>('#unit-name')!;
+
+    const renderUnits = () => {
+      unitList.innerHTML = units.map((unit) => `
+        <span class="unit-chip">
+          ${unit}
+          <button type="button" data-remove-unit="${unit}" aria-label="Hapus satuan ${unit}">×</button>
+        </span>
+      `).join('');
+
+      unitList.querySelectorAll<HTMLButtonElement>('[data-remove-unit]').forEach((button) => {
+        button.addEventListener('click', () => {
+          units = units.filter((unit) => unit !== button.dataset.removeUnit);
+          localStorage.setItem(UNIT_STORAGE_KEY, JSON.stringify(units));
+          renderUnits();
+        });
+      });
+    };
+
+    unitForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = unitNameInput.value.trim();
+      if (!name) return;
+      if (!units.some((unit) => unit.toLowerCase() === name.toLowerCase())) {
+        units.push(name);
+        localStorage.setItem(UNIT_STORAGE_KEY, JSON.stringify(units));
+      }
+      unitForm.reset();
+      renderUnits();
+    });
+
+    renderUnits();
+  </script>
 </AppLayout>
