@@ -1,0 +1,30 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Sidebar from '../components/modules/Sidebar.astro';
+import Topbar from '../components/modules/Topbar.astro';
+import Badge from '../components/atoms/Badge.astro';
+---
+<AppLayout title="Bahan Baku - Mutastok">
+  <main class="app-shell">
+    <Sidebar role="owner" active="ingredients" />
+    <section class="main">
+      <Topbar title="Bahan baku" description="Stok bahan dan riwayat mutasi" showSearch />
+      <div class="content">
+        <article class="panel">
+          <div class="panel__header"><h2>Inventori bahan</h2><button class="btn btn--primary" type="button">+ Stok masuk</button></div>
+          <div class="panel__body" style="padding:0">
+            <table class="table">
+              <thead><tr><th>Bahan</th><th>Stok</th><th>Minimum</th><th>Mutasi terakhir</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Susu full cream</td><td><strong>2 L</strong></td><td>5 L</td><td>Stok masuk - 10 L</td><td><Badge tone="red">Kritis</Badge></td></tr>
+                <tr><td>Biji kopi arabika</td><td><strong>1,4 kg</strong></td><td>2 kg</td><td>Penjualan - 20 g</td><td><Badge tone="amber">Rendah</Badge></td></tr>
+                <tr><td>Gula aren</td><td><strong>2,1 kg</strong></td><td>3 kg</td><td>Penjualan - 100 g</td><td><Badge tone="amber">Rendah</Badge></td></tr>
+                <tr><td>Teh hijau</td><td><strong>8 kg</strong></td><td>1 kg</td><td>Penyesuaian + 1 kg</td><td><Badge tone="green">Aman</Badge></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</AppLayout>

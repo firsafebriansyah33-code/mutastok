@@ -1,0 +1,88 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Button from '../components/atoms/Button.astro';
+---
+
+<AppLayout title="Masuk - Mutastok">
+  <main class="login-page">
+    <section class="login-panel">
+      <a class="login-brand" href="/">
+        <span class="login-brand__mark">M</span>
+        <span>Mutastok</span>
+      </a>
+
+      <h1>Selamat datang</h1>
+      <p>Masuk untuk mengelola penjualan dan stok outlet.</p>
+
+      <form class="login-form" id="login-form">
+        <label class="field">
+          <span>Email</span>
+          <input id="email" name="email" type="email" placeholder="owner@demo.test" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="password" name="password" type="password" placeholder="Masukkan password" required />
+        </label>
+        <div class="login-options">
+          <label><input type="checkbox" /> Ingat saya</label>
+          <a href="#">Lupa password?</a>
+        </div>
+        <Button type="submit">Masuk</Button>
+      </form>
+
+      <div class="demo-accounts">
+        <button class="demo-account" type="button" data-email="owner@mutastok.demo" data-password="owner123" data-role="owner">
+          <span><strong>Owner demo</strong><small>owner@mutastok.demo</small></span>
+          <span>→</span>
+        </button>
+        <button class="demo-account" type="button" data-email="kasir@mutastok.demo" data-password="kasir123" data-role="kasir">
+          <span><strong>Kasir demo</strong><small>kasir@mutastok.demo</small></span>
+          <span>→</span>
+        </button>
+      </div>
+    </section>
+
+    <aside class="login-aside">
+      <div class="login-aside__content">
+        <div class="login-aside__eyebrow"><span>●</span> Sistem POS offline</div>
+        <h2>Stok bahan selalu terkontrol.</h2>
+        <p>Kelola penjualan, resep, dan mutasi bahan baku dalam satu aplikasi yang tetap berjalan tanpa internet.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const form = document.querySelector<HTMLFormElement>('#login-form');
+    const emailInput = document.querySelector<HTMLInputElement>('#email');
+    const passwordInput = document.querySelector<HTMLInputElement>('#password');
+
+    document.querySelectorAll<HTMLButtonElement>('.demo-account').forEach((button) => {
+      button.addEventListener('click', () => {
+        emailInput!.value = button.dataset.email || '';
+        passwordInput!.value = button.dataset.password || '';
+        localStorage.setItem('mutastok_demo_role', button.dataset.role || 'owner');
+      });
+    });
+
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const email = emailInput?.value || '';
+      const demoCredentials = [
+        { email: 'owner@mutastok.demo', password: 'owner123', role: 'owner' },
+        { email: 'kasir@mutastok.demo', password: 'kasir123', role: 'kasir' }
+      ];
+      const password = passwordInput?.value || '';
+      const account = demoCredentials.find((item) => item.email === email && item.password === password);
+      if (!account) {
+      alert('Gunakan akun demo owner atau kasir yang tercantum di README.');
+      return;
+      }
+      localStorage.setItem('mutastok_user', JSON.stringify({
+      email: account.email,
+      name: account.role === 'owner' ? 'Dimas Pratama' : 'Nina Lestari',
+      role: account.role
+      }));
+      window.location.href = account.role === 'owner' ? '/dashboard/' : '/pos/';
+    });
+  </script>
+</AppLayout>

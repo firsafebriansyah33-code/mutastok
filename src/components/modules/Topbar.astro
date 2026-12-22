@@ -1,0 +1,26 @@
+---
+import Icon from '../atoms/Icon.astro';
+import SearchBox from '../molecules/SearchBox.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  showSearch?: boolean;
+}
+
+const { title, description, showSearch = false } = Astro.props;
+---
+
+<header class="topbar">
+  <div>
+    <h1>{title}</h1>
+    {description && <p>{description}</p>}
+  </div>
+  <div class="topbar__actions">
+    {showSearch && <SearchBox placeholder="Cari transaksi, produk..." />}
+    <button class="icon-button" type="button" aria-label="Notifikasi">
+      <Icon name="bell" size={20} />
+      <span class="notification-dot"></span>
+    </button>
+  </div>
+</header>

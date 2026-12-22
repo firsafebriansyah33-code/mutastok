@@ -1,0 +1,17 @@
+/dashboard /dashboard/ 301
+/dashboard/ /dashboard/index.html 200
+/pos /pos/ 301
+/pos/ /pos/index.html 200
+/products /products/ 301
+/products/ /products/index.html 200
+/ingredients /ingredients/ 301
+/ingredients/ /ingredients/index.html 200
+/users /users/ 301
+/users/ /users/index.html 200
+/reports /reports/ 301
+/reports/ /reports/index.html 200
+/transactions /transactions/ 301
+/transactions/ /transactions/index.html 200
+/settings /settings/ 301
+/settings/ /settings/index.html 200
+/* /index.html 200

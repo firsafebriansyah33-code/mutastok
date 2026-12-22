@@ -1,0 +1,11 @@
+{
+  "name": "Mutastok",
+  "postStartCommand": "npm install && npm run dev:codespaces",
+  "forwardPorts": [4321],
+  "portsAttributes": {
+    "4321": {
+      "label": "Mutastok",
+      "onAutoForward": "openBrowser"
+    }
+  }
+}

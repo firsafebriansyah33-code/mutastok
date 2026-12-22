@@ -1,0 +1,158 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Sidebar from '../components/modules/Sidebar.astro';
+import Topbar from '../components/modules/Topbar.astro';
+import Icon from '../components/atoms/Icon.astro';
+
+const role = 'kasir';
+const products = [
+  { name: 'Kopi Susu', category: 'Minuman', price: 28000, image: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=500&q=80' },
+  { name: 'Americano', category: 'Minuman', price: 22000, image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=500&q=80' },
+  { name: 'Cappuccino', category: 'Minuman', price: 32000, image: 'https://images.unsplash.com/photo-1577968897966-3d4325b36b9f?auto=format&fit=crop&w=500&q=80' },
+  { name: 'Caramel Latte', category: 'Minuman', price: 35000, image: 'https://images.unsplash.com/photo-1534778101976-62847782c213?auto=format&fit=crop&w=500&q=80' },
+  { name: 'Croissant', category: 'Makanan', price: 26000, image: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=500&q=80' },
+  { name: 'Roti Coklat', category: 'Makanan', price: 18000, image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=500&q=80' },
+  { name: 'Sandwich', category: 'Makanan', price: 42000, image: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=500&q=80' },
+  { name: 'Matcha Latte', category: 'Minuman', price: 33000, image: 'https://images.unsplash.com/photo-1515823662972-da6a2e4d3002?auto=format&fit=crop&w=500&q=80' }
+];
+---
+
+<AppLayout title="Kasir / POS - Mutastok">
+  <main class="app-shell">
+    <Sidebar role={role} active="pos" />
+    <section class="main">
+      <Topbar title="Kasir / POS" description="Outlet Pusat - Shift 1" showSearch />
+      <div class="pos-layout">
+        <section class="pos-catalog">
+          <div class="pos-toolbar">
+            <div class="category-tabs">
+              <button class="category-tab category-tab--active" type="button" data-category="Semua">Semua</button>
+              <button class="category-tab" type="button" data-category="Minuman">Minuman</button>
+              <button class="category-tab" type="button" data-category="Makanan">Makanan</button>
+            </div>
+          </div>
+
+          <div class="product-grid" id="product-grid">
+            {products.map((product) => (
+              <button class="product-card" type="button" data-name={product.name} data-price={product.price} data-category={product.category} data-image={product.image}>
+                <div class="product-card__image"><img src={product.image} alt={product.name} /></div>
+                <div class="product-card__copy">
+                  <strong>{product.name}</strong>
+                  <small>{product.category}</small>
+                  <div class="product-card__price">Rp{product.price.toLocaleString('id-ID')}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <aside class="cart">
+          <div class="cart__header">
+            <h2>Pesanan baru</h2>
+            <button class="qty-button" id="clear-cart" type="button" title="Kosongkan keranjang"><Icon name="trash" size={14} /></button>
+          </div>
+          <div class="cart__items" id="cart-items">
+            <div class="empty-cart">Keranjang masih kosong</div>
+          </div>
+          <div class="cart__summary">
+            <div class="summary-row"><span>Subtotal</span><strong id="subtotal">Rp0</strong></div>
+            <div class="summary-row"><span>Pajak</span><strong>Rp0</strong></div>
+            <div class="summary-row summary-row--total"><span>Total</span><strong id="total">Rp0</strong></div>
+          </div>
+          <div class="payment-grid">
+            <button class="payment-button payment-button--active" type="button" data-payment="cash"><Icon name="cash" size={17} />Tunai</button>
+            <button class="payment-button" type="button" data-payment="card"><Icon name="card" size={17} />Kartu</button>
+          </div>
+          <button class="btn btn--primary" id="checkout" type="button" style="margin-top:10px">Bayar pesanan</button>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    type CartItem = { name: string; price: number; image: string; quantity: number };
+    let cart: CartItem[] = [];
+
+    const formatRupiah = (value: number) => `Rp${value.toLocaleString('id-ID')}`;
+    const cartItems = document.querySelector<HTMLElement>('#cart-items');
+    const subtotalElement = document.querySelector<HTMLElement>('#subtotal');
+    const totalElement = document.querySelector<HTMLElement>('#total');
+
+    function renderCart() {
+      if (!cart.length) {
+        cartItems!.innerHTML = '<div class="empty-cart">Keranjang masih kosong</div>';
+      } else {
+        cartItems!.innerHTML = cart.map((item, index) => `
+          <div class="cart-item">
+            <img class="cart-item__image" src="${item.image}" alt="${item.name}" />
+            <span class="cart-item__copy"><strong>${item.name}</strong><small>${formatRupiah(item.price)}</small></span>
+            <span class="cart-item__controls">
+              <button class="qty-button" type="button" data-action="decrease" data-index="${index}">−</button>
+              <strong>${item.quantity}</strong>
+              <button class="qty-button" type="button" data-action="increase" data-index="${index}">+</button>
+            </span>
+          </div>
+        `).join('');
+      }
+      const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      subtotalElement!.textContent = formatRupiah(subtotal);
+      totalElement!.textContent = formatRupiah(subtotal);
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('.product-card').forEach((button) => {
+      button.addEventListener('click', () => {
+        const existing = cart.find((item) => item.name === button.dataset.name);
+        if (existing) existing.quantity += 1;
+        else cart.push({
+          name: button.dataset.name || '',
+          price: Number(button.dataset.price),
+          image: button.dataset.image || '',
+          quantity: 1
+        });
+        renderCart();
+      });
+    });
+
+    cartItems?.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
+      if (!button) return;
+      const index = Number(button.dataset.index);
+      if (button.dataset.action === 'increase') cart[index].quantity += 1;
+      if (button.dataset.action === 'decrease') {
+        cart[index].quantity -= 1;
+        if (cart[index].quantity <= 0) cart.splice(index, 1);
+      }
+      renderCart();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.category-tab').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.category-tab').forEach((tab) => tab.classList.remove('category-tab--active'));
+        button.classList.add('category-tab--active');
+        const category = button.dataset.category;
+        document.querySelectorAll<HTMLButtonElement>('.product-card').forEach((card) => {
+          card.style.display = category === 'Semua' || card.dataset.category === category ? '' : 'none';
+        });
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.payment-button').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.payment-button').forEach((item) => item.classList.remove('payment-button--active'));
+        button.classList.add('payment-button--active');
+      });
+    });
+
+    document.querySelector('#clear-cart')?.addEventListener('click', () => { cart = []; renderCart(); });
+    document.querySelector('#checkout')?.addEventListener('click', () => {
+      if (!cart.length) return;
+      alert(`Pembayaran berhasil\nTotal: ${totalElement?.textContent}\n\nStok bahan akan dipotong otomatis.`);
+      cart = [];
+      renderCart();
+    });
+    document.querySelector('#logout-button')?.addEventListener('click', () => {
+      localStorage.removeItem('mutastok_user');
+      window.location.href = '/';
+    });
+  </script>
+</AppLayout>

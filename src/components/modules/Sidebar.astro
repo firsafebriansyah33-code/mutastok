@@ -1,0 +1,58 @@
+---
+import Icon from '../atoms/Icon.astro';
+import Avatar from '../atoms/Avatar.astro';
+
+interface Props {
+  role: 'owner' | 'kasir';
+  active: string;
+}
+
+const { role, active } = Astro.props;
+const ownerItems = [
+  ['dashboard', 'Dashboard', 'grid'],
+  ['pos', 'Kasir / POS', 'pos'],
+  ['products', 'Produk', 'box'],
+  ['ingredients', 'Bahan baku', 'ingredient'],
+  ['users', 'Pengguna', 'users'],
+  ['reports', 'Laporan', 'chart']
+] as const;
+const cashierItems = [
+  ['pos', 'Kasir / POS', 'pos'],
+  ['transactions', 'Transaksi', 'clock']
+] as const;
+const items = role === 'owner' ? ownerItems : cashierItems;
+---
+
+<aside class="sidebar">
+  <a class="brand" href={role === 'owner' ? '/dashboard' : '/pos'}>
+    <span class="brand__mark">M</span>
+    <span>Mutastok</span>
+  </a>
+
+  <nav class="sidebar__nav" aria-label="Navigasi utama">
+    {items.map(([id, label, icon]) => (
+      <a
+        class:list={['nav-item', { 'nav-item--active': active === id }]}
+        href={id === 'dashboard' ? '/dashboard/' : `/${id}/`}
+      >
+        <Icon name={icon} size={19} />
+        <span>{label}</span>
+      </a>
+    ))}
+  </nav>
+
+  <div class="sidebar__footer">
+    <a class="nav-item" href="/settings/">
+      <Icon name="settings" size={19} />
+      <span>Pengaturan</span>
+    </a>
+    <button class="profile" id="logout-button" type="button">
+      <Avatar name={role === 'owner' ? 'Dimas Owner' : 'Nina Kasir'} />
+      <span class="profile__copy">
+        <strong>{role === 'owner' ? 'Dimas Pratama' : 'Nina Lestari'}</strong>
+        <small>{role === 'owner' ? 'Pemilik' : 'Kasir'}</small>
+      </span>
+      <Icon name="logout" size={17} />
+    </button>
+  </div>
+</aside>

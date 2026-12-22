@@ -1,0 +1,30 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Sidebar from '../components/modules/Sidebar.astro';
+import Topbar from '../components/modules/Topbar.astro';
+import Badge from '../components/atoms/Badge.astro';
+---
+<AppLayout title="Produk - Mutastok">
+  <main class="app-shell">
+    <Sidebar role="owner" active="products" />
+    <section class="main">
+      <Topbar title="Produk" description="Kelola menu dan resep bahan baku" showSearch />
+      <div class="content">
+        <article class="panel">
+          <div class="panel__header"><h2>Daftar produk</h2><button class="btn btn--primary" type="button">+ Tambah produk</button></div>
+          <div class="panel__body" style="padding:0">
+            <table class="table">
+              <thead><tr><th>Produk</th><th>Kategori</th><th>Resep</th><th>Harga</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Kopi Susu</td><td>Minuman</td><td>3 bahan</td><td><strong>Rp28.000</strong></td><td><Badge tone="green">Aktif</Badge></td></tr>
+                <tr><td>Americano</td><td>Minuman</td><td>2 bahan</td><td><strong>Rp22.000</strong></td><td><Badge tone="green">Aktif</Badge></td></tr>
+                <tr><td>Croissant</td><td>Makanan</td><td>4 bahan</td><td><strong>Rp26.000</strong></td><td><Badge tone="green">Aktif</Badge></td></tr>
+                <tr><td>Matcha Latte</td><td>Minuman</td><td>3 bahan</td><td><strong>Rp33.000</strong></td><td><Badge tone="amber">Revisi</Badge></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</AppLayout>

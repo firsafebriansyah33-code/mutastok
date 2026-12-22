@@ -1,0 +1,22 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Sidebar from '../components/modules/Sidebar.astro';
+import Topbar from '../components/modules/Topbar.astro';
+import StatCard from '../components/molecules/StatCard.astro';
+---
+<AppLayout title="Laporan - Mutastok">
+  <main class="app-shell">
+    <Sidebar role="owner" active="reports" />
+    <section class="main">
+      <Topbar title="Laporan" description="Ringkasan penjualan dan penggunaan bahan" />
+      <div class="content">
+        <div class="stats-grid">
+          <StatCard label="Penjualan 7 hari" value="Rp31.4 juta" detail="+8,4%" />
+          <StatCard label="Pengeluaran stok" value="Rp18.2 juta" detail="Nilai bahan terpakai" accent="amber" />
+          <StatCard label="Refund" value="Rp420 ribu" detail="3 transaksi" accent="amber" />
+          <StatCard label="Margin estimasi" value="42%" detail="+2% dari periode lalu" />
+        </div>
+      </div>
+    </section>
+  </main>
+</AppLayout>

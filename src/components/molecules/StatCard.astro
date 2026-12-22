@@ -1,0 +1,16 @@
+---
+interface Props {
+  label: string;
+  value: string;
+  detail?: string;
+  accent?: 'green' | 'amber';
+}
+
+const { label, value, detail, accent = 'green' } = Astro.props;
+---
+
+<article class="stat-card">
+  <div class="stat-card__label">{label}</div>
+  <div class="stat-card__value">{value}</div>
+  {detail && <div class:list={['stat-card__detail', `stat-card__detail--${accent}`]}>{detail}</div>}
+</article>

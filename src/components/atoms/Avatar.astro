@@ -1,0 +1,11 @@
+---
+interface Props {
+  name: string;
+  size?: 'sm' | 'md';
+}
+
+const { name, size = 'md' } = Astro.props;
+const initials = name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+---
+
+<span class:list={['avatar', `avatar--${size}`]}>{initials}</span>

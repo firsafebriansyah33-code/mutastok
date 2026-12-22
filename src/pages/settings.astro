@@ -1,0 +1,35 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Sidebar from '../components/modules/Sidebar.astro';
+import Topbar from '../components/modules/Topbar.astro';
+import Badge from '../components/atoms/Badge.astro';
+---
+<AppLayout title="Pengaturan - Mutastok">
+  <main class="app-shell">
+    <Sidebar role="owner" active="settings" />
+    <section class="main">
+      <Topbar title="Pengaturan" description="Informasi outlet dan lisensi" />
+      <div class="content">
+        <div class="dashboard-grid">
+          <article class="panel">
+            <div class="panel__header"><h2>Outlet aktif</h2><Badge tone="green">Terhubung</Badge></div>
+            <div class="panel__body">
+              <div class="stock-list">
+                <div class="stock-row"><div class="stock-row__icon">P</div><div class="stock-row__copy"><strong>Outlet Pusat</strong><small>Jl. Merdeka No. 10</small></div><strong>Aktif</strong></div>
+                <div class="stock-row"><div class="stock-row__icon">B</div><div class="stock-row__copy"><strong>Outlet Braga</strong><small>Jl. Braga No. 22</small></div><strong>Aktif</strong></div>
+              </div>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="panel__header"><h2>Lisensi</h2><Badge tone="green">Permanen</Badge></div>
+            <div class="panel__body">
+              <div class="summary-row"><span>Paket</span><strong>Multi-outlet</strong></div>
+              <div class="summary-row" style="margin-top:12px"><span>Outlet</span><strong>2 / 3</strong></div>
+              <div class="summary-row" style="margin-top:12px"><span>Perangkat</span><strong>4 / 10</strong></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+</AppLayout>

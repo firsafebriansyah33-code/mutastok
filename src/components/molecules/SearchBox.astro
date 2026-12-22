@@ -1,0 +1,14 @@
+---
+import Icon from '../atoms/Icon.astro';
+
+interface Props {
+  placeholder?: string;
+}
+
+const { placeholder = 'Cari...' } = Astro.props;
+---
+
+<label class="search-box">
+  <Icon name="search" size={18} />
+  <input type="search" placeholder={placeholder} />
+</label>
