@@ -13,7 +13,7 @@ import Badge from '../components/atoms/Badge.astro';
         <article class="panel">
           <div class="panel__header">
             <h2>Inventori bahan</h2>
-            <a class="btn btn--primary" href="/ingredients/purchase">+ Stok masuk</a>
+            <a class="btn btn--primary" href="/ingredients/purchase/">+ Stok masuk</a>
           </div>
           <div class="panel__body" style="padding:0">
             <table class="table">
@@ -67,7 +67,7 @@ import Badge from '../components/atoms/Badge.astro';
           : { label: 'Aman', tone: 'green' };
       return `
         <tr>
-          <td><a class="ingredient-name-link" href="/ingredients/detail?id=${encodeURIComponent(ingredient.id)}">${ingredient.name}</a></td>
+          <td><a class="ingredient-name-link" href="/ingredients/detail/?id=${encodeURIComponent(ingredient.id)}">${ingredient.name}</a></td>
           <td><strong>${formatNumber(ingredient.quantity)} ${ingredient.unit}</strong></td>
           <td>${formatNumber(ingredient.minimum)} ${ingredient.unit}</td>
           <td>${ingredient.mutation}</td>

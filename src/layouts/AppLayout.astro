@@ -14,9 +14,34 @@ const { title = 'Mutastok' } = Astro.props;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
     <meta name="theme-color" content="#f6f7f2" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>{title}</title>
   </head>
   <body>
     <slot />
+    <div class="offline-status" id="offline-status" role="status" aria-live="polite">
+      <span class="offline-status__dot"></span>
+      <span>Mode offline</span>
+    </div>
+    <script>
+      const offlineStatus = document.querySelector<HTMLElement>('#offline-status');
+
+      const updateConnectionStatus = () => {
+        offlineStatus?.classList.toggle('offline-status--visible', !navigator.onLine);
+      };
+
+      window.addEventListener('online', updateConnectionStatus);
+      window.addEventListener('offline', updateConnectionStatus);
+      updateConnectionStatus();
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
   </body>
 </html>

@@ -1,0 +1,147 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Button from '../components/atoms/Button.astro';
+---
+
+<AppLayout title="Daftar - Mutastok">
+  <main class="register-page">
+    <section class="register-panel">
+      <a class="login-brand" href="/">
+        <span class="login-brand__mark">M</span>
+        <span>Mutastok</span>
+      </a>
+
+      <div id="registration-step">
+        <h1>Daftar akun</h1>
+        <p>Buat akun pemilik untuk menggunakan Mutastok.</p>
+
+        <form class="register-form" id="register-form">
+          <label class="field">
+            <span>Nama lengkap</span>
+            <input id="register-name" type="text" placeholder="Nama Anda" required minlength="3" />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input id="register-email" type="email" placeholder="nama@email.com" required />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="register-password" type="password" placeholder="Minimal 8 karakter" required minlength="8" />
+          </label>
+          <label class="field">
+            <span>Konfirmasi password</span>
+            <input id="register-password-confirm" type="password" placeholder="Ulangi password" required minlength="8" />
+          </label>
+          <Button type="submit">Lanjut verifikasi email</Button>
+        </form>
+
+        <p class="register-link">Sudah punya akun? <a href="/">Masuk</a></p>
+      </div>
+
+      <div id="verification-step" hidden>
+        <h1>Verifikasi email</h1>
+        <p>Masukkan kode OTP 6 digit untuk menyelesaikan pendaftaran.</p>
+        <form class="register-form" id="verification-form">
+          <label class="field">
+            <span>Kode OTP</span>
+            <input id="verification-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required />
+          </label>
+          <div class="verification-actions">
+            <button class="btn btn--secondary" id="back-to-register" type="button">Kembali</button>
+            <Button type="submit">Selesaikan pendaftaran</Button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <aside class="register-aside">
+      <div class="register-aside__content">
+        <div class="login-aside__eyebrow"><span>●</span> Pendaftaran akun</div>
+        <h2>Satu akun untuk mengelola outlet.</h2>
+        <p>Kelola stok, pembelian, penjualan, dan perubahan bahan dari perangkat Anda.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const registerForm = document.querySelector<HTMLFormElement>('#register-form');
+    const verificationForm = document.querySelector<HTMLFormElement>('#verification-form');
+    const registrationStep = document.querySelector<HTMLElement>('#registration-step');
+    const verificationStep = document.querySelector<HTMLElement>('#verification-step');
+    let pendingRegistration: {
+      name: string;
+      email: string;
+      role: 'owner';
+      passwordHash: string;
+      otp: string;
+    } | null = null;
+
+    const hashPassword = async (password: string) => {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password));
+      return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    };
+
+    registerForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const name = document.querySelector<HTMLInputElement>('#register-name')!.value.trim();
+      const email = document.querySelector<HTMLInputElement>('#register-email')!.value.trim().toLowerCase();
+      const role: 'owner' = 'owner';
+      const password = document.querySelector<HTMLInputElement>('#register-password')!.value;
+      const confirmation = document.querySelector<HTMLInputElement>('#register-password-confirm')!.value;
+
+      if (password !== confirmation) {
+        alert('Konfirmasi password tidak sama.');
+        return;
+      }
+
+      const accounts = JSON.parse(localStorage.getItem('mutastok_registered_accounts') || '[]') as Array<{ email: string }>;
+      if (accounts.some((account) => account.email === email)) {
+        alert('Email sudah terdaftar.');
+        return;
+      }
+
+      pendingRegistration = {
+        name,
+        email,
+        role,
+        passwordHash: await hashPassword(password),
+        otp: String(Math.floor(100000 + Math.random() * 900000))
+      };
+
+      registrationStep!.hidden = true;
+      verificationStep!.hidden = false;
+      alert(`Demo verifikasi email\nKode OTP: ${pendingRegistration.otp}`);
+    });
+
+    document.querySelector('#back-to-register')?.addEventListener('click', () => {
+      verificationStep!.hidden = true;
+      registrationStep!.hidden = false;
+    });
+
+    verificationForm?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!pendingRegistration) return;
+      const code = document.querySelector<HTMLInputElement>('#verification-code')!.value.trim();
+      if (code !== pendingRegistration.otp) {
+        alert('Kode OTP tidak valid.');
+        return;
+      }
+
+      const accounts = JSON.parse(localStorage.getItem('mutastok_registered_accounts') || '[]');
+      accounts.push({
+        name: pendingRegistration.name,
+        email: pendingRegistration.email,
+        role: pendingRegistration.role,
+        passwordHash: pendingRegistration.passwordHash
+      });
+      localStorage.setItem('mutastok_registered_accounts', JSON.stringify(accounts));
+      localStorage.setItem('mutastok_user', JSON.stringify({
+        name: pendingRegistration.name,
+        email: pendingRegistration.email,
+        role: pendingRegistration.role
+      }));
+
+      window.location.href = '/dashboard/';
+    });
+  </script>
+</AppLayout>

@@ -30,6 +30,8 @@ import Button from '../components/atoms/Button.astro';
         <Button type="submit">Masuk</Button>
       </form>
 
+      <p class="register-link">Belum punya akun? <a href="/register/">Daftar dengan email</a></p>
+
       <div class="demo-accounts">
         <button class="demo-account" type="button" data-email="owner@mutastok.demo" data-password="owner123" data-role="owner">
           <span><strong>Owner demo</strong><small>owner@mutastok.demo</small></span>
@@ -55,6 +57,25 @@ import Button from '../components/atoms/Button.astro';
     const form = document.querySelector<HTMLFormElement>('#login-form');
     const emailInput = document.querySelector<HTMLInputElement>('#email');
     const passwordInput = document.querySelector<HTMLInputElement>('#password');
+    const latestDemoAccounts = [
+      {
+        id: 'demo-owner',
+        name: 'Dimas Pratama',
+        email: 'owner@mutastok.demo',
+        passwordHash: '43a0d17178a9d26c9e0fe9a74b0b45e38d32f27aed887a008a54bf6e033bf7b9',
+        role: 'owner',
+        status: 'active'
+      },
+      {
+        id: 'demo-cashier',
+        name: 'Nina Lestari',
+        email: 'kasir@mutastok.demo',
+        passwordHash: 'f02b7c1e519e4fa436147f7e1399974f9510aa9c8e0cb8be29151eb540f9d214',
+        role: 'kasir',
+        status: 'active'
+      }
+    ];
+    localStorage.setItem('mutastok_demo_accounts', JSON.stringify(latestDemoAccounts));
 
     document.querySelectorAll<HTMLButtonElement>('.demo-account').forEach((button) => {
       button.addEventListener('click', () => {
@@ -64,25 +85,54 @@ import Button from '../components/atoms/Button.astro';
       });
     });
 
-    form?.addEventListener('submit', (event) => {
+    form?.addEventListener('submit', async (event) => {
       event.preventDefault();
       const email = emailInput?.value || '';
-      const demoCredentials = [
-        { email: 'owner@mutastok.demo', password: 'owner123', role: 'owner' },
-        { email: 'kasir@mutastok.demo', password: 'kasir123', role: 'kasir' }
+      const demoAccounts = [
+        {
+          id: 'demo-owner',
+          name: 'Dimas Pratama',
+          email: 'owner@mutastok.demo',
+          passwordHash: '43a0d17178a9d26c9e0fe9a74b0b45e38d32f27aed887a008a54bf6e033bf7b9',
+          role: 'owner',
+          status: 'active'
+        },
+        {
+          id: 'demo-cashier',
+          name: 'Nina Lestari',
+          email: 'kasir@mutastok.demo',
+          passwordHash: 'f02b7c1e519e4fa436147f7e1399974f9510aa9c8e0cb8be29151eb540f9d214',
+          role: 'kasir',
+          status: 'active'
+        }
       ];
+      localStorage.setItem('mutastok_demo_accounts', JSON.stringify(demoAccounts));
       const password = passwordInput?.value || '';
-      const account = demoCredentials.find((item) => item.email === email && item.password === password);
+      const registeredAccounts = JSON.parse(localStorage.getItem('mutastok_registered_accounts') || '[]') as Array<{
+        email: string;
+        passwordHash: string;
+        name: string;
+        role: 'owner' | 'kasir';
+      }>;
+      const encoder = new TextEncoder();
+      const digest = await crypto.subtle.digest('SHA-256', encoder.encode(password));
+      const passwordHash = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      const demoAccount = demoAccounts.find((item) => item.email === email && item.passwordHash === passwordHash);
+      const registered = registeredAccounts.find((item) => item.email === email && item.passwordHash === passwordHash);
+      const account = demoAccount?.status === 'active'
+        ? demoAccount
+        : registered;
+
       if (!account) {
-      alert('Gunakan akun demo owner atau kasir yang tercantum di README.');
-      return;
+        alert('Email atau password tidak cocok.');
+        return;
       }
       localStorage.setItem('mutastok_user', JSON.stringify({
-      email: account.email,
-      name: account.role === 'owner' ? 'Dimas Pratama' : 'Nina Lestari',
-      role: account.role
+        email: account.email,
+        name: account.name,
+        role: account.role
       }));
-      window.location.href = account.role === 'owner' ? '/dashboard' : '/pos';
+      window.location.href = account.role === 'owner' ? '/dashboard/' : '/pos/';
     });
   </script>
 </AppLayout>

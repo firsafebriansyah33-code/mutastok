@@ -25,7 +25,7 @@ const items = role === 'owner' ? ownerItems : cashierItems;
 ---
 
 <aside class="sidebar">
-  <a class="brand" href={role === 'owner' ? '/dashboard' : '/pos'}>
+  <a class="brand" href={role === 'owner' ? '/dashboard/' : '/pos/'}>
     <span class="brand__mark">M</span>
     <span>Mutastok</span>
   </a>
@@ -34,7 +34,7 @@ const items = role === 'owner' ? ownerItems : cashierItems;
     {items.map(([id, label, icon]) => (
       <a
         class:list={['nav-item', { 'nav-item--active': active === id }]}
-        href={id === 'dashboard' ? '/dashboard' : `/${id}`}
+        href={id === 'dashboard' ? '/dashboard/' : `/${id}/`}
       >
         <Icon name={icon} size={19} />
         <span>{label}</span>
@@ -43,7 +43,7 @@ const items = role === 'owner' ? ownerItems : cashierItems;
   </nav>
 
   <div class="sidebar__footer">
-    <a class="nav-item" href="/settings">
+    <a class="nav-item" href="/settings/">
       <Icon name="settings" size={19} />
       <span>Pengaturan</span>
     </a>

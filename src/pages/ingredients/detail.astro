@@ -10,7 +10,7 @@ import Badge from '../../components/atoms/Badge.astro';
     <section class="main">
       <Topbar title="Detail bahan baku" description="Informasi stok dan pengaturan satuan" />
       <div class="content ingredient-detail-page">
-        <a class="back-link" href="/ingredients">← Kembali ke inventori</a>
+        <a class="back-link" href="/ingredients/">← Kembali ke inventori</a>
 
         <article class="panel ingredient-detail-summary">
           <div class="panel__header">
@@ -190,6 +190,9 @@ import Badge from '../../components/atoms/Badge.astro';
     const getConversions = () =>
       ({ [ingredient!.baseUnit!]: 1, ...(ingredient!.unitConversions || {}) });
 
+    const getActiveUnits = () =>
+      Array.from(new Set([ingredient!.baseUnit!, ...Object.keys(ingredient!.unitConversions || {})]));
+
     const save = () => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(ingredients));
     };
@@ -317,6 +320,7 @@ import Badge from '../../components/atoms/Badge.astro';
 
     const addAdjustmentLine = (unit?: string, quantity = '') => {
       const conversions = getConversions();
+      const activeUnits = getActiveUnits();
       const line = document.createElement('div');
       line.className = 'adjustment-line';
       line.innerHTML = `
@@ -327,7 +331,7 @@ import Badge from '../../components/atoms/Badge.astro';
         <label class="form-field">
           <span>Satuan</span>
           <select data-adjustment-unit>
-            ${Object.keys(conversions).map((item) =>
+            ${activeUnits.map((item) =>
               `<option value="${item}" ${item === unit ? 'selected' : ''}>${item}</option>`
             ).join('')}
           </select>
@@ -507,8 +511,15 @@ import Badge from '../../components/atoms/Badge.astro';
       event.preventDefault();
       const name = document.querySelector<HTMLInputElement>('#edit-name')!.value.trim();
       const baseUnit = document.querySelector<HTMLSelectElement>('#edit-base-unit')!.value;
-      const minimum = Number(document.querySelector<HTMLInputElement>('#edit-minimum')!.value);
+      const minimumInput = document.querySelector<HTMLInputElement>('#edit-minimum')!;
+      const minimum = Number(minimumInput.value);
       if (!name) return;
+      if (!Number.isFinite(minimum) || minimum < 0) {
+        minimumInput.setCustomValidity('Stok minimum tidak boleh negatif.');
+        minimumInput.reportValidity();
+        return;
+      }
+      minimumInput.setCustomValidity('');
 
       ingredient!.name = name;
       ingredient!.minimum = Number.isFinite(minimum) ? minimum : 0;
@@ -531,6 +542,7 @@ import Badge from '../../components/atoms/Badge.astro';
       };
       save();
       render();
+      alert(`Pengaturan bahan berhasil disimpan. Stok minimum: ${formatNumber(ingredient!.minimum)} ${ingredient!.baseUnit}`);
     });
 
     render();

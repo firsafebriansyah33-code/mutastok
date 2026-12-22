@@ -61,7 +61,7 @@ import Topbar from '../../components/modules/Topbar.astro';
                         <option value="nominal">Nominal</option>
                         <option value="percent">Persentase</option>
                       </select>
-                      <input id="discount-value-input" type="number" min="0" step="100" placeholder="Rp" />
+                      <input id="discount-value-input" type="text" inputmode="numeric" placeholder="Rp" autocomplete="off" />
                     </div>
                     <strong id="discount-value">- Rp0</strong>
                   </div>
@@ -86,7 +86,7 @@ import Topbar from '../../components/modules/Topbar.astro';
                   </div>
                 </div>
                 <div class="purchase-summary__actions">
-                  <a class="btn btn--secondary" href="/ingredients">Batal</a>
+                  <a class="btn btn--secondary" href="/ingredients/">Batal</a>
                   <button class="btn btn--primary" type="submit">Simpan pembelian</button>
                 </div>
               </div>
@@ -156,7 +156,7 @@ import Topbar from '../../components/modules/Topbar.astro';
         <div class="purchase-item-fields__grid purchase-item-fields__grid--two">
           <label class="form-field">
             <span>Harga</span>
-            <input id="purchase-item-price" type="number" min="0" step="100" placeholder="Rp" />
+            <input id="purchase-item-price" type="text" inputmode="numeric" placeholder="Rp" autocomplete="off" />
           </label>
           <label class="form-field">
             <span>Diskon</span>
@@ -165,7 +165,7 @@ import Topbar from '../../components/modules/Topbar.astro';
                 <option value="nominal">Rp</option>
                 <option value="percent">%</option>
               </select>
-              <input id="purchase-item-discount" type="number" min="0" step="100" placeholder="Rp" />
+              <input id="purchase-item-discount" type="text" inputmode="numeric" placeholder="Rp" autocomplete="off" />
             </div>
           </label>
         </div>
@@ -258,10 +258,19 @@ import Topbar from '../../components/modules/Topbar.astro';
       return { [ingredient.baseUnit]: 1, ...(ingredient.unitConversions || {}) };
     };
 
+    const getActiveUnits = (ingredient: Ingredient) => {
+      const baseUnit = ingredient.baseUnit || ingredient.unit;
+      return Array.from(new Set([baseUnit, ...Object.keys(ingredient.unitConversions || {})]));
+    };
+
     const getUnitOptions = (ingredient: Ingredient) =>
       Object.keys(getConversions(ingredient)).map((unit) =>
         `<option value="${unit}">${unit}</option>`
       ).join('');
+
+    setupNominalInput(discountInput);
+    setupNominalInput(itemPrice);
+    setupNominalInput(itemDiscount);
 
     const updateTotal = () => {
       const subtotal = purchaseItems.reduce((sum, item) => sum + item.price, 0);
@@ -272,7 +281,7 @@ import Topbar from '../../components/modules/Topbar.astro';
         return sum + Math.min(item.price, discount);
       }, 0);
 
-      const globalDiscountValue = Number(discountInput.value) || 0;
+      const globalDiscountValue = parseNominalInput(discountInput);
       const globalDiscountAmount = discountType.value === 'percent'
         ? Math.max(0, subtotal - lineDiscountAmount) * globalDiscountValue / 100
         : globalDiscountValue;
@@ -285,7 +294,10 @@ import Topbar from '../../components/modules/Topbar.astro';
         const type = (line.querySelector('[data-adjustment-type]') as HTMLSelectElement)?.value;
         const timing = (line.querySelector('[data-adjustment-timing]') as HTMLSelectElement)?.value;
         const valueType = (line.querySelector('[data-adjustment-value-type]') as HTMLSelectElement)?.value;
-        const value = Number((line.querySelector('[data-adjustment-value]') as HTMLInputElement)?.value) || 0;
+        const valueInput = line.querySelector<HTMLInputElement>('[data-adjustment-value]');
+        const value = valueInput
+          ? (valueType === 'nominal' ? parseNominalInput(valueInput) : Number(valueInput.value) || 0)
+          : 0;
         const base = Math.max(0, subtotal - lineDiscountAmount - globalDiscountAmount);
         const amount = valueType === 'percent' ? base * value / 100 : value;
         const signedAmount = type === 'deduction' ? -amount : amount;
@@ -335,7 +347,7 @@ import Topbar from '../../components/modules/Topbar.astro';
             <option value="nominal">Nominal</option>
             <option value="percent">Persentase</option>
           </select>
-          <input data-adjustment-value type="number" min="0" step="100" placeholder="Rp" />
+          <input data-adjustment-value type="text" inputmode="numeric" placeholder="Rp" autocomplete="off" />
         </div>
         <select data-adjustment-timing>
           <option value="before-tax" ${timing === 'before-tax' ? 'selected' : ''}>Sebelum pajak</option>
@@ -344,6 +356,8 @@ import Topbar from '../../components/modules/Topbar.astro';
         <button class="summary-adjustment-remove" type="button" aria-label="Hapus baris">×</button>
       `;
       adjustmentsContainer.appendChild(line);
+      const adjustmentValueInput = line.querySelector<HTMLInputElement>('[data-adjustment-value]');
+      if (adjustmentValueInput) setupNominalInput(adjustmentValueInput);
       line.querySelectorAll('input, select').forEach((input) =>
         input.addEventListener('input', updateTotal)
       );
@@ -353,6 +367,7 @@ import Topbar from '../../components/modules/Topbar.astro';
           const valueInput = line.querySelector<HTMLInputElement>('[data-adjustment-value]');
           if (valueType && valueInput && select === valueType) {
             const isPercent = valueType.value === 'percent';
+            valueInput.dataset.nominalFormat = isPercent ? 'false' : 'true';
             valueInput.placeholder = isPercent ? '%' : 'Rp';
             valueInput.step = isPercent ? '0.01' : '100';
             valueInput.max = isPercent ? '100' : '';
@@ -388,6 +403,26 @@ import Topbar from '../../components/modules/Topbar.astro';
     const itemPreview = document.querySelector<HTMLElement>('#purchase-item-preview')!;
     let editingItemIndex = -1;
 
+    const parseNominalInput = (input: HTMLInputElement) =>
+      Number(input.value.replace(/\./g, '').replace(/[^\d]/g, '')) || 0;
+
+    const setupNominalInput = (input: HTMLInputElement) => {
+      input.dataset.nominalFormat = 'true';
+      input.addEventListener('input', () => {
+        if (input.dataset.nominalFormat !== 'true') return;
+        let digits = input.value.replace(/\D/g, '');
+        if (digits.length > 1) digits = digits.replace(/^0+(?=\d)/, '');
+        input.value = digits
+          ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(digits))
+          : '';
+      });
+    };
+
+    const formatNominalValue = (value: number) =>
+      value > 0
+        ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value)
+        : '';
+
     existingSelect.innerHTML = existingOptions();
     baseUnitSelect.innerHTML = sharedUnits.map((unit) => `<option value="${unit}">${unit}</option>`).join('');
 
@@ -395,7 +430,7 @@ import Topbar from '../../components/modules/Topbar.astro';
       if (itemMode.value === 'existing') {
         const ingredient = ingredients.find((item) => item.id === existingSelect.value);
         if (!ingredient) return '';
-        return Object.keys(getConversions(ingredient)).map((unit) =>
+        return getActiveUnits(ingredient).map((unit) =>
           `<option value="${unit}">${unit}</option>`
         ).join('');
       }
@@ -448,6 +483,7 @@ import Topbar from '../../components/modules/Topbar.astro';
     );
     itemDiscountType.addEventListener('change', () => {
       const isPercent = itemDiscountType.value === 'percent';
+      itemDiscount.dataset.nominalFormat = isPercent ? 'false' : 'true';
       itemDiscount.placeholder = isPercent ? '%' : 'Rp';
       itemDiscount.step = isPercent ? '0.01' : '100';
       itemDiscount.max = isPercent ? '100' : '';
@@ -471,9 +507,12 @@ import Topbar from '../../components/modules/Topbar.astro';
           baseUnitSelect.value = item.baseUnit;
         }
         itemQuantity.value = String(item.quantity);
-        itemPrice.value = String(item.price);
+        itemPrice.value = formatNominalValue(item.price);
         itemDiscountType.value = item.discountType;
-        itemDiscount.value = String(item.discountValue);
+        itemDiscount.dataset.nominalFormat = item.discountType === 'nominal' ? 'true' : 'false';
+        itemDiscount.value = item.discountType === 'nominal'
+          ? formatNominalValue(item.discountValue)
+          : String(item.discountValue);
       }
 
       setModalMode();
@@ -538,8 +577,10 @@ import Topbar from '../../components/modules/Topbar.astro';
     itemForm.addEventListener('submit', (event) => {
       event.preventDefault();
       const quantity = Number(itemQuantity.value);
-      const price = Number(itemPrice.value) || 0;
-      const discountValue = Number(itemDiscount.value) || 0;
+      const price = parseNominalInput(itemPrice);
+      const discountValue = itemDiscountType.value === 'nominal'
+        ? parseNominalInput(itemDiscount)
+        : Number(itemDiscount.value) || 0;
       if (!Number.isFinite(quantity) || quantity <= 0) return;
 
       let item: PurchaseItem;
@@ -639,7 +680,7 @@ import Topbar from '../../components/modules/Topbar.astro';
       });
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(ingredients));
-      window.location.href = '/ingredients';
+      window.location.href = '/ingredients/';
     });
   </script>
 </AppLayout>
